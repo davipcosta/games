@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit de interface</title>
+<link rel="stylesheet" href="/ui/ui.css">
+<style>
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 20px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .icones { display: flex; flex-wrap: wrap; gap: 6px; }
+  .icones span { width: 64px; text-align: center; font-size: .6rem; color: var(--ui-suave); overflow: hidden; }
+  .icones .ui-ic { display: block; margin: 0 auto 4px; color: var(--ui-texto); }
+</style>
+</head>
+<body class="ui">
+<main>
+  <header class="ui-entra">
+    <div class="ui-sobretitulo">Sala de Jogos</div>
+    <h1 class="ui-titulo ui-titulo--xl">Kit de interface</h1>
+    <p class="ui-sub">Componentes de <code>/ui/ui.css</code>, ícones de <code>/ui/icones.js</code> e o fundo 3D de <code>/ui/ui.js</code>.</p>
+  </header>
+  <div class="grade">
+    <section class="ui-painel ui-entra" style="--i:1">
+      <div class="ui-cabecalho"><h2 class="ui-titulo ui-titulo--m">Botões</h2><span class="ui-selo ui-selo--acento"><i data-icone="sparkles"></i>novo</span></div>
+      <div class="ui-grupo-btn">
+        <button class="ui-btn ui-btn--pri"><i data-icone="play"></i>Jogar</button>
+        <button class="ui-btn"><i data-icone="users"></i>Salas</button>
+        <button class="ui-btn ui-btn--contorno">Contorno</button>
+        <button class="ui-btn ui-btn--fantasma"><i data-icone="settings"></i>Ajustes</button>
+        <button class="ui-btn ui-btn--ok"><i data-icone="check"></i>Aceitar</button>
+        <button class="ui-btn ui-btn--perigo"><i data-icone="x"></i>Recusar</button>
+        <button class="ui-btn ui-btn--icone" data-dica="Som"><i data-icone="volume-2"></i></button>
+        <button class="ui-btn ui-btn--pri ui-btn--g ui-btn--bloco"><i data-icone="dices"></i>Rolar os dados</button>
+      </div>
+    </section>
+    <section class="ui-painel ui-entra" style="--i:2">
+      <h2 class="ui-titulo ui-titulo--m" style="margin-bottom:14px">Campos</h2>
+      <label class="ui-campo"><span class="ui-rotulo">Seu nome</span>
+        <span class="ui-input-icone"><i data-icone="user"></i><input class="ui-input" placeholder="Como te chamam?"></span></label>
+      <div class="ui-campo"><span class="ui-rotulo">Máximo de jogadores</span>
+        <div class="ui-segmentos"><button>2</button><button>3</button><button class="on">4</button><button>5</button><button>6</button></div></div>
+      <label class="ui-check"><input type="checkbox" checked><span>Sala privada<small>Só entra quem tiver o código.</small></span></label>
+      <label class="ui-check" style="margin-top:12px;align-items:center"><input type="checkbox" class="ui-alternar" checked> Som ligado</label>
+    </section>
+    <section class="ui-cartao ui-entra" style="--i:3" id="carta">
+      <h2 class="ui-titulo ui-titulo--m" style="margin-bottom:12px">Lista e selos</h2>
+      <ul class="ui-lista">
+        <li class="ui-linha ui-linha--ativa"><span class="ui-avatar" style="--a-cor:#e5484d">A</span><div class="ui-cresce"><div class="ui-nome">Ana</div><div class="ui-meta">anfitriã</div></div><span class="ui-selo ui-selo--alerta"><i data-icone="crown"></i>host</span></li>
+        <li class="ui-linha"><span class="ui-avatar" style="--a-cor:#3e8cff"><i data-icone="bot" data-tamanho="18"></i></span><div class="ui-cresce"><div class="ui-nome">Seu Raimundo</div><div class="ui-meta">bot</div></div><span class="ui-ponto"></span></li>
+        <li class="ui-linha"><span class="ui-avatar" style="--a-cor:#2fc27f">B</span><div class="ui-cresce"><div class="ui-nome">Beto</div><div class="ui-meta">desconectado</div></div><span class="ui-selo ui-selo--perigo"><i data-icone="wifi-off"></i>off</span></li>
+      </ul>
+      <div class="ui-abas" style="margin-top:14px"><button class="on"><i data-icone="landmark"></i>Imóveis</button><button><i data-icone="handshake"></i>Trocas <span class="ui-contador">2</span></button><button><i data-icone="scroll-text"></i>Registro</button></div>
+      <p style="margin:14px 0 0">Teclas: <span class="ui-kbd">W</span> <span class="ui-kbd">A</span> <span class="ui-kbd">S</span> <span class="ui-kbd">D</span></p>
+    </section>
+  </div>
+  <section class="ui-painel ui-entra" style="--i:4">
+    <h2 class="ui-titulo ui-titulo--m" style="margin-bottom:12px">Ícones do núcleo</h2>
+    <div class="icones" id="icones"></div>
+  </section>
+  <div class="ui-grupo-btn"><button class="ui-btn" onclick="UI.toast('Sala criada', {tipo:'ok'})">Aviso</button>
+    <button class="ui-btn" onclick="UI.copiar('ABCD')"><i data-icone="copy"></i>Copiar código</button>
+    <button class="ui-btn" onclick="UI.modal('<h2 class=&quot;ui-titulo ui-titulo--m&quot;>Modal</h2><p class=&quot;ui-sub&quot;>Esc fecha.</p>')">Modal</button></div>
+</main>
+<script src="/ui/icones.js"></script>
+<script src="/ui/ui.js"></script>
+<script>
+  document.getElementById("icones").innerHTML = Icones.nomes().map(n => `<span>${Icones.svg(n, { tamanho: 22 })}${n}</span>`).join("");
+  UI.inclinar("#carta");
+  UI.fundo3d({ cores: ["#ff5a3c", "#ffb03c", "#5aa9ff", "#3ccf91"], quantidade: 18 });
+</script>
+</body>
+</html>

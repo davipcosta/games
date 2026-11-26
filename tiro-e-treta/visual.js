@@ -1,7 +1,10 @@
 // Tiro & Treta — desenho, som e efeitos. Só navegador; usa as constantes/utilidades do motor.js.
 "use strict";
 /* ═══════════════════════════ Tela ═══════════════════════════ */
-const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const cv = document.getElementById("c");
+let ctx = cv.getContext("2d"); // "let": as prévias do lobby desenham com as mesmas funções em outros canvas
+const FT = "'Bricolage Grotesque', Inter, system-ui, sans-serif", FX = "Inter, system-ui, sans-serif";
+if (document.fonts) { document.fonts.load(`800 20px ${FT}`).catch(() => {}); document.fonts.load(`700 12px ${FX}`).catch(() => {}); }
 let SCALE = 1;
 function resize() {
   const dpr = window.devicePixelRatio || 1;
@@ -363,7 +366,7 @@ function drawFighter(f) {
   }
   if (f.alive && !G.demo) {
     const ty = f.y - 10;
-    ctx.font = "bold 10px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.font = `800 10px ${FX}`; ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillText(f.name, fx + 1, ty - 4);
     ctx.fillStyle = L.shirt; ctx.fillText(f.name, fx, ty - 5);
     ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(fx - 14, ty - 1, 28, 4);
@@ -415,50 +418,363 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
-function drawHUD() {
-  const fs = G.fighters, n = fs.length, cw = Math.min(230, (W - 16) / n - 8);
-  const total = n * cw + (n - 1) * 8, x0 = (W - total) / 2;
-  fs.forEach((f, i) => {
-    const x = x0 + i * (cw + 8), y = 8;
-    ctx.fillStyle = "rgba(8,10,14,.72)"; ctx.beginPath(); ctx.roundRect(x, y, cw, 44, 8); ctx.fill();
-    ctx.fillStyle = f.look.shirt; ctx.fillRect(x, y + 6, 4, 32);
-    ctx.globalAlpha = f.alive ? 1 : 0.45;
-    ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = "#fff";
-    ctx.fillText(f.name, x + 10, y + 16);
-    // vitórias
-    for (let k = 0; k < G.cfg.target; k++) {
-      ctx.beginPath(); ctx.arc(x + cw - 10 - k * 11, y + 12, 4, 0, 7);
-      ctx.fillStyle = k < G.scores[i] ? "#ffc24b" : "rgba(255,255,255,.15)"; ctx.fill();
-    }
-    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(x + 10, y + 21, cw - 20, 6);
-    ctx.fillStyle = f.hp > 50 ? "#3ccf6e" : f.hp > 25 ? "#ffc24b" : "#e5484d"; ctx.fillRect(x + 10, y + 21, (cw - 20) * clamp(f.hp / 100, 0, 1), 6);
-    ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = "#c9d1e0";
-    const arma = f.gun ? `${GUNS[f.gun].nome} ${f.ammo}` : f.alive ? "Punhos" : "Fora";
-    ctx.fillText(arma + (f.melee ? " · Facão" : ""), x + 10, y + 39);
-    ctx.textAlign = "right"; ctx.fillText(`💣${f.grenades}`, x + cw - 8, y + 39);
-    ctx.globalAlpha = 1;
-  });
-  // feed
-  ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "right";
-  G.feed.forEach((e, i) => {
-    const a = clamp(5 - e.t, 0, 1); if (!a) return;
-    ctx.globalAlpha = a;
-    const y = 72 + i * 20, w = ctx.measureText(e.text).width + 16;
-    ctx.fillStyle = "rgba(8,10,14,.6)"; ctx.fillRect(W - 12 - w, y - 13, w, 18);
-    ctx.fillStyle = "#fff"; ctx.fillText(e.text, W - 20, y);
-  });
-  ctx.globalAlpha = 1;
+/* ═══════════════════════════ HUD, feed e faixas ═══════════════════════════ */
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const hpCor = hp => (hp > 50 ? "#3ccf6e" : hp > 25 ? "#ffc24b" : "#e5484d");
+const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+function caixa(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function icone(nome, x, y, t, cor, traco = 2) { if (window.Icones) Icones.desenhar(ctx, nome, x, y, t, { cor, traco }); }
+function cortar(txt, max) {
+  txt = String(txt);
+  if (ctx.measureText(txt).width <= max) return txt;
+  while (txt.length > 1 && ctx.measureText(txt + "…").width > max) txt = txt.slice(0, -1);
+  return txt + "…";
 }
 
-function drawBanner() {
-  const b = G.banner; if (!b) return;
-  const a = clamp(Math.min(b.t * 5, (b.dur - b.t) * 4), 0, 1), s = 1 + Math.max(0, 0.25 - b.t) * 1.5;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H / 2 - 40); ctx.scale(s, s);
-  ctx.textAlign = "center"; ctx.font = "900 44px system-ui, sans-serif";
-  ctx.lineWidth = 8; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeText(b.text, 0, 0);
-  ctx.fillStyle = b.color || "#fff"; ctx.fillText(b.text, 0, 0);
-  if (b.sub) { ctx.font = "700 18px system-ui, sans-serif"; ctx.lineWidth = 5; ctx.strokeText(b.sub, 0, 30); ctx.fillStyle = "#ffc24b"; ctx.fillText(b.sub, 0, 30); }
+// Silhuetas claras das armas (HUD e feed), feitas uma vez a partir do próprio desenho do jogo.
+const ARMA_X = { pistola: [-1, 10], smg: [-6, 12], escopeta: [-8, 18], rifle: [-10, 22], bazuca: [-14, 22], facao: [-3, 24] };
+const silArmas = {};
+function silArma(tipo, cor) {
+  const chave = tipo + cor;
+  if (silArmas[chave]) return silArmas[chave];
+  const [a, b] = ARMA_X[tipo] || [-8, 18], E = 4, w = (b - a + 4) * E, h = 16 * E;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), velho = ctx;
+  ctx = g; g.setTransform(E, 0, 0, E, (2 - a) * E, 8 * E);
+  try { drawGunShape(tipo, 0, 0); } finally { ctx = velho; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = cor; g.fillRect(0, 0, w, h);
+  return (silArmas[chave] = { c, w: w / E, h: 16, oy: 8 });
+}
+function desenharArma(tipo, x, cy, esc, cor) { // devolve a largura usada
+  const s = silArma(tipo, cor);
+  ctx.drawImage(s.c, x, cy - s.oy * esc, s.w * esc, s.h * esc);
+  return s.w * esc;
+}
+
+// Retrato (cabeça e ombros) do lutador, com a base em (x, y).
+function drawRetrato(x, y, s, L, vivo) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const out = "#0b0c0f";
+  ctx.lineWidth = 1.4; ctx.strokeStyle = out;
+  ctx.fillStyle = L.shirt; ctx.beginPath(); ctx.roundRect(-10, -8, 20, 12, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = L.skin; ctx.beginPath(); ctx.roundRect(-6, -20, 12, 12, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = L.hair; ctx.fillRect(-6, -20, 12, 4); ctx.fillRect(-6, -20, 4, 8);
+  ctx.fillStyle = shade(L.shirt, -10); ctx.fillRect(-6, -17, 12, 2.5);
+  ctx.fillStyle = out;
+  if (vivo) ctx.fillRect(2.5, -14, 2, 2.5);
+  else { ctx.fillRect(1.5, -14.5, 4, 1); ctx.fillRect(3, -16, 1, 4); }
   ctx.restore();
+}
+
+const HUD = { trilha: [], ultimo: 0 };
+function drawHUD() {
+  const fs = G.fighters, n = fs.length;
+  if (!n) return;
+  const agora = performance.now(), dt = Math.min(0.1, (agora - (HUD.ultimo || agora)) / 1000); HUD.ultimo = agora;
+  const gap = 8, cw = Math.min(224, (W - 20 - (n - 1) * gap) / n), ch = 50, y = 8;
+  const x0 = (W - (n * cw + (n - 1) * gap)) / 2;
+  fs.forEach((f, i) => {
+    const x = x0 + i * (cw + gap), L = f.look, eu = G.me === f.id;
+    let tr = HUD.trilha[i];
+    tr = tr == null || f.hp >= tr ? f.hp : Math.max(f.hp, tr - dt * 70);
+    HUD.trilha[i] = tr;
+    ctx.save();
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    // painel com a cor do lutador vazando da esquerda
+    caixa(x, y, cw, ch, 10);
+    ctx.fillStyle = "rgba(9,11,16,.82)"; ctx.fill();
+    const gr = ctx.createLinearGradient(x, 0, x + cw * 0.75, 0);
+    gr.addColorStop(0, hexA(L.shirt, 0.32)); gr.addColorStop(1, hexA(L.shirt, 0));
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.lineWidth = eu ? 2 : 1; ctx.strokeStyle = eu ? L.shirt : "rgba(255,255,255,.10)"; ctx.stroke();
+    // retrato
+    const px = x + 7, py = y + 7, ps = 36;
+    caixa(px, py, ps, ps, 8);
+    const rg = ctx.createLinearGradient(0, py, 0, py + ps);
+    rg.addColorStop(0, shade(L.shirt, 40)); rg.addColorStop(1, shade(L.shirt, -60));
+    ctx.fillStyle = rg; ctx.fill();
+    ctx.save(); ctx.clip(); drawRetrato(px + ps / 2, py + ps + 3, 1.85, L, f.alive); ctx.restore();
+    if (!f.alive) { caixa(px, py, ps, ps, 8); ctx.fillStyle = "rgba(9,11,16,.62)"; ctx.fill(); icone("skull", px + 8, py + 8, 20, "#fff"); }
+
+    const tx = px + ps + 9, tw = x + cw - 9 - tx;
+    ctx.globalAlpha = f.alive ? 1 : 0.55;
+    // vitórias (losangos)
+    const alvo = Math.max(1, G.cfg.target || 1), pip = 7, pg = 3, pw = alvo * pip + (alvo - 1) * pg;
+    for (let k = 0; k < alvo; k++) {
+      const ganhou = k < (G.scores[i] || 0);
+      ctx.save(); ctx.translate(x + cw - 9 - pw + k * (pip + pg) + pip / 2, y + 14); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = ganhou ? "#ffc24b" : "rgba(255,255,255,.13)"; ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      if (ganhou) { ctx.strokeStyle = "rgba(255,243,196,.9)"; ctx.lineWidth = 1; ctx.strokeRect(-2.6, -2.6, 5.2, 5.2); }
+      ctx.restore();
+    }
+    ctx.font = `800 12.5px ${FT}`; ctx.fillStyle = "#fff";
+    ctx.fillText(cortar(f.name, tw - pw - 6), tx, y + 14);
+    // vida (com trilha do dano)
+    const by = y + 24, bh = 7;
+    caixa(tx, by, tw, bh, 3.5); ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(tx, by, tw * clamp(tr / 100, 0, 1), bh);
+    ctx.fillStyle = hpCor(f.hp); ctx.fillRect(tx, by, tw * clamp(f.hp / 100, 0, 1), bh);
+    ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fillRect(tx, by, tw, 2);
+    ctx.fillStyle = "rgba(0,0,0,.4)"; for (const q of [0.25, 0.5, 0.75]) ctx.fillRect(tx + tw * q - 0.5, by, 1, bh);
+    ctx.restore();
+    if (f.alive && f.hp <= 25) { caixa(tx - 1, by - 1, tw + 2, bh + 2, 4); ctx.strokeStyle = `rgba(229,72,77,${0.45 + Math.sin(agora / 120) * 0.35})`; ctx.lineWidth = 1.5; ctx.stroke(); }
+    // arma, munição, facão e granadas
+    const iy = y + 41;
+    let cx = tx;
+    ctx.font = `700 11px ${FX}`; ctx.fillStyle = "#aeb7c8";
+    if (!f.alive) ctx.fillText("Fora da rodada", cx, iy);
+    else if (f.gun) {
+      cx += desenharArma(f.gun, cx, iy, 0.62, "#e9edf5") + 5;
+      ctx.font = `800 11.5px ${FX}`; ctx.fillStyle = f.ammo <= 2 ? "#ff8b78" : "#fff";
+      ctx.fillText(f.ammo, cx, iy); cx += ctx.measureText(String(f.ammo)).width + 8;
+    } else {
+      icone("grab", cx, iy - 6, 12, "#aeb7c8"); cx += 15;
+      ctx.fillText("Punhos", cx, iy); cx += ctx.measureText("Punhos").width + 8;
+    }
+    if (f.alive && f.melee) desenharArma("facao", cx, iy, 0.5, "#c9d1e0");
+    if (f.alive) {
+      ctx.textAlign = "right"; ctx.font = `800 11.5px ${FX}`;
+      const cg = f.grenades ? "#fff" : "rgba(255,255,255,.35)";
+      ctx.fillStyle = cg; ctx.fillText(f.grenades, x + cw - 9, iy);
+      icone("bomb", x + cw - 9 - ctx.measureText(String(f.grenades)).width - 15, iy - 6.5, 12, cg);
+    }
+    ctx.restore();
+  });
+  drawFeed();
+}
+
+const CAUSA_ICONE = { soco: "grab", granada: "bomb", auto: "bomb", explosao: "flame", barril: "flame", queda: "arrow-down-to-line", subita: "skull" };
+const CAUSA_TEXTO = { queda: "caiu do mapa", subita: "não resistiu", auto: "se explodiu" };
+const larguraCausa = c => (ARMA_X[c] ? silArma(c, "#ffd27a").w * 0.75 : 16);
+function desenharCausa(c, x, cy) {
+  if (ARMA_X[c]) desenharArma(c, x, cy, 0.75, "#ffd27a");
+  else icone(CAUSA_ICONE[c] || "skull", x, cy - 8, 16, c === "subita" || c === "queda" ? "#ff8b78" : "#ffd27a");
+}
+function drawFeed() {
+  const meuNome = G.me != null && G.fighters[G.me] ? G.fighters[G.me].name : null;
+  const corMe = G.me != null && G.fighters[G.me] ? G.fighters[G.me].look.shirt : null;
+  let y = 76;
+  ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  for (const e of G.feed) {
+    const a = clamp(5 - e.t, 0, 1);
+    if (!a) continue;
+    const ent = easeOut(e.t * 5);
+    const partes = [];
+    if (!e.c) partes.push({ txt: e.text, cor: "#fff" });
+    else {
+      if (e.k) partes.push({ txt: e.k, cor: e.ca || "#fff" });
+      partes.push({ causa: e.c });
+      partes.push({ txt: e.v, cor: e.cb || "#fff" });
+      if (!e.k && CAUSA_TEXTO[e.c]) partes.push({ txt: CAUSA_TEXTO[e.c], cor: "#8f9ab0", fino: true });
+    }
+    let w = 20 + (partes.length - 1) * 7;
+    for (const p of partes) {
+      if (p.causa) p.w = larguraCausa(p.causa);
+      else { ctx.font = p.fino ? `600 11px ${FX}` : `800 12px ${FX}`; p.w = ctx.measureText(p.txt).width; }
+      w += p.w;
+    }
+    const h = 22, x = W - 10 - w + (1 - ent) * 40;
+    ctx.globalAlpha = a * ent;
+    caixa(x, y - h / 2, w, h, 7); ctx.fillStyle = "rgba(9,11,16,.8)"; ctx.fill();
+    if (meuNome && (e.k === meuNome || e.v === meuNome)) { ctx.strokeStyle = corMe; ctx.lineWidth = 1.5; ctx.stroke(); }
+    let cx = x + 10;
+    for (const p of partes) {
+      if (p.causa) desenharCausa(p.causa, cx, y);
+      else { ctx.font = p.fino ? `600 11px ${FX}` : `800 12px ${FX}`; ctx.fillStyle = p.cor; ctx.fillText(p.txt, cx, y + 0.5); }
+      cx += p.w + 7;
+    }
+    y += h + 4;
+  }
+  ctx.restore();
+}
+
+// Faixa do centro da tela (rodada, vitória da rodada, empate, morte súbita).
+const FAIXA = { rodada: ["#ff5a3c", "swords"], subita: ["#e5484d", "skull"], vitoria: ["#ffc24b", "trophy"], empate: ["#8f9ab0", "handshake"] };
+function drawBanner() {
+  const b = G.banner;
+  if (!b) return;
+  const [corBase, ic] = FAIXA[b.kind] || ["#ff5a3c", null];
+  const cor = b.color || corBase, t = b.t;
+  const sai = clamp((b.dur - t) / 0.3, 0, 1), ent = easeOut(t / 0.3), txtE = easeOut((t - 0.08) / 0.35);
+  const cy = H / 2 - 36, bh = b.sub ? 100 : 84, k = 0.32;
+  const para = (x, y, w, h) => { const o = h * k; ctx.beginPath(); ctx.moveTo(x + o, y); ctx.lineTo(x + w + o, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
+  ctx.save(); ctx.globalAlpha = sai;
+  const bw = (W + 120) * ent, x0 = W / 2 - bw / 2 - bh * k / 2;
+  para(x0, cy - bh / 2, bw, bh);
+  const fg = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+  fg.addColorStop(0, "rgba(16,18,25,.93)"); fg.addColorStop(1, "rgba(6,7,10,.93)");
+  ctx.fillStyle = fg; ctx.fill();
+  ctx.save(); ctx.clip();
+  const rg = ctx.createRadialGradient(W / 2, cy, 10, W / 2, cy, W * 0.5);
+  rg.addColorStop(0, hexA(cor, 0.3)); rg.addColorStop(1, hexA(cor, 0));
+  ctx.fillStyle = rg; ctx.fillRect(0, cy - bh / 2, W, bh);
+  ctx.strokeStyle = hexA(cor, 0.07); ctx.lineWidth = 10;
+  for (let sx = -140; sx < W + 140; sx += 30) { ctx.beginPath(); ctx.moveTo(sx, cy + bh / 2); ctx.lineTo(sx + bh * 0.6, cy - bh / 2); ctx.stroke(); }
+  const rx = -200 + (W + 400) * clamp((t - 0.15) / 0.7, 0, 1);
+  const sg = ctx.createLinearGradient(rx - 90, 0, rx + 90, 0);
+  sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,255,255,.13)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sg; ctx.fillRect(rx - 90, cy - bh / 2, 180, bh);
+  ctx.restore();
+  const pulsa = b.kind === "subita" ? 0.6 + Math.sin(performance.now() / 110) * 0.4 : 1;
+  ctx.fillStyle = hexA(cor.startsWith("#") ? cor : "#ff5a3c", pulsa);
+  para(x0 + 6, cy - bh / 2 - 7, bw, 4); ctx.fill();
+  para(x0 - 6, cy + bh / 2 + 3, bw, 4); ctx.fill();
+
+  // título (com ícone num losango) entrando da esquerda
+  ctx.globalAlpha = sai * clamp(txtE * 1.4, 0, 1);
+  let fs = 46;
+  ctx.font = `800 ${fs}px ${FT}`;
+  let tw = ctx.measureText(b.text).width;
+  const maxW = W - 240;
+  if (tw > maxW) { fs *= maxW / tw; ctx.font = `800 ${fs}px ${FT}`; tw = ctx.measureText(b.text).width; }
+  const icS = ic ? 44 : 0, gapI = ic ? 18 : 0, total = icS + gapI + tw;
+  const tx0 = W / 2 - total / 2 - (1 - txtE) * 50, ty = cy + (b.sub ? -9 : 1);
+  if (ic) {
+    const ci = tx0 + icS / 2;
+    ctx.save(); ctx.translate(ci, ty); ctx.rotate(Math.PI / 4 + (1 - txtE) * -1.2);
+    caixa(-icS * 0.34, -icS * 0.34, icS * 0.68, icS * 0.68, 7);
+    ctx.fillStyle = cor; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.stroke();
+    ctx.restore();
+    icone(ic, ci - 12, ty - 12, 24, "#0b0c0f", 2.4);
+  }
+  ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.lineJoin = "round";
+  const tx = tx0 + icS + gapI;
+  ctx.lineWidth = 7; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeText(b.text, tx, ty);
+  ctx.fillStyle = shade(cor.startsWith("#") ? cor : "#ff5a3c", -110); ctx.fillText(b.text, tx + 2, ty + 3);
+  ctx.fillStyle = b.kind === "vitoria" ? cor : "#fff"; ctx.fillText(b.text, tx, ty);
+  if (b.sub) {
+    const sub = b.sub.toUpperCase();
+    ctx.font = `700 13px ${FX}`;
+    const sw = ctx.measureText(sub).width, si = b.kind === "rodada" ? 20 : 0, sx = W / 2 - (sw + si) / 2 + (1 - txtE) * 30, sy = ty + fs * 0.62 + 6;
+    if (si) icone("map-pin", sx, sy - 8, 15, cor);
+    ctx.fillStyle = "rgba(233,237,245,.82)"; ctx.fillText(sub, sx + si, sy + 0.5);
+  }
+  ctx.restore();
+}
+
+// Aviso discreto no rodapé do jogo (ex.: assistindo).
+function drawAviso(texto, ic) {
+  ctx.save(); ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.font = `700 13px ${FX}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const w = ctx.measureText(texto).width + (ic ? 22 : 0) + 28, h = 30, x = W / 2 - w / 2, y = H - 42;
+  caixa(x, y, w, h, 15); ctx.fillStyle = "rgba(9,11,16,.84)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 1; ctx.stroke();
+  let cx = x + 14;
+  if (ic) { icone(ic, cx, y + h / 2 - 8, 16, "#ffc24b"); cx += 22; }
+  ctx.fillStyle = "#e9edf5"; ctx.fillText(texto, cx, y + h / 2 + 0.5);
+  ctx.restore();
+}
+
+/* ═══════════════════════════ Prévias (lobby e pódio) ═══════════════════════════ */
+// O lutador é desenhado com o mesmo drawFighter do jogo, num canvas próprio, como um boneco
+// recortado com espessura que gira de leve sobre um pedestal (efeito 3D).
+const Previa = (() => {
+  const lista = new Set();
+  const spr = document.createElement("canvas"), sil = document.createElement("canvas");
+  const sg = spr.getContext("2d"), lg = sil.getContext("2d");
+  const parado = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function criar(canvas, o = {}) {
+    const p = { canvas, c: canvas.getContext("2d"), o, fase: Math.random() * 6, f: null };
+    lista.add(p);
+    return p;
+  }
+  function pose(p, t) {
+    const o = p.o, f = p.f || (p.f = { id: -1, x: -10, y: -44, w: 20, h: 44, dir: 1, alive: true, crouch: false, onGround: true, vx: 0, anim: 0, meleeAnim: 0, deadT: 0, hurtT: 0, flash: 0, melee: null, name: "" });
+    const tt = t + p.fase;
+    f.look = LOOKS[o.cor] || LOOKS[0];
+    f.gun = o.modo === "vago" ? null : o.arma || "pistola";
+    f.melee = o.facao ? "facao" : null;
+    f.dir = o.dir || 1; f.y = -44; f.onGround = true; f.vx = 0; f.flash = 0; f.anim = 0; f.aim = null;
+    if (o.modo === "vitoria") {
+      const pulo = Math.abs(Math.sin(tt * 2.6));
+      f.y = -44 - pulo * 7; f.onGround = pulo < 0.15;
+      f.aim = (f.dir > 0 ? -1.25 : Math.PI + 1.25) + Math.sin(tt * 1.7) * 0.2;
+      f.flash = (tt * 1.3) % 1 < 0.08 ? 0.05 : 0;
+    } else if (o.modo !== "vago") {
+      const a = -0.12 + Math.sin(tt * 1.1) * 0.22;
+      f.aim = f.dir > 0 ? a : Math.PI - a;
+      f.flash = tt % 2.8 < 0.07 ? 0.05 : 0;
+    }
+    if (parado()) f.flash = 0;
+    return f;
+  }
+  function desenhar(p, t) {
+    const el = p.canvas, w = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(el.clientHeight * Math.min(2, devicePixelRatio || 1));
+    if (w < 8 || h < 8) return;
+    if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
+    const c = p.c, o = p.o, L = LOOKS[o.cor] || LOOKS[0], vago = o.modo === "vago";
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+    const S = Math.min(h / 76, w / 46), pe = h * (o.pe || 0.85), cx = w / 2;
+    // luz de palco
+    const luz = c.createRadialGradient(cx, pe - 26 * S, 2, cx, pe - 26 * S, 48 * S);
+    luz.addColorStop(0, hexA(L.shirt, vago ? 0.05 : 0.26)); luz.addColorStop(1, hexA(L.shirt, 0));
+    c.fillStyle = luz; c.fillRect(0, 0, w, h);
+    // pedestal: disco com lateral
+    const rx = 21 * S, ry = 5.5 * S, alt = 4 * S;
+    c.beginPath(); c.moveTo(cx - rx, pe); c.lineTo(cx - rx, pe + alt);
+    c.ellipse(cx, pe + alt, rx, ry, 0, Math.PI, 0, true); c.lineTo(cx + rx, pe);
+    c.ellipse(cx, pe, rx, ry, 0, 0, Math.PI, false); c.closePath();
+    const lado = c.createLinearGradient(cx - rx, 0, cx + rx, 0);
+    lado.addColorStop(0, "#07080b"); lado.addColorStop(0.45, vago ? "#1b2130" : shade(L.shirt, -120)); lado.addColorStop(1, "#07080b");
+    c.fillStyle = lado; c.fill();
+    c.beginPath(); c.ellipse(cx, pe, rx, ry, 0, 0, Math.PI * 2);
+    const topo = c.createRadialGradient(cx, pe - ry * 0.3, 1, cx, pe, rx);
+    topo.addColorStop(0, vago ? "#252c3c" : shade(L.shirt, -40)); topo.addColorStop(1, vago ? "#141821" : shade(L.shirt, -110));
+    c.fillStyle = topo; c.fill();
+    c.lineWidth = Math.max(1, S * 0.5); c.strokeStyle = vago ? "rgba(255,255,255,.12)" : hexA(L.shirt, 0.8); c.stroke();
+    c.fillStyle = "rgba(0,0,0,.45)"; c.beginPath(); c.ellipse(cx, pe, 11 * S, 2.6 * S, 0, 0, Math.PI * 2); c.fill();
+    // boneco
+    const sw = Math.ceil(100 * S), sh = Math.ceil(72 * S), base = sh - 4 * S;
+    if (spr.width !== sw || spr.height !== sh) { spr.width = sil.width = sw; spr.height = sil.height = sh; }
+    else { sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, sw, sh); lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, sw, sh); }
+    const f = pose(p, t), velho = ctx, velhoG = G;
+    ctx = sg; G = { demo: true, me: null };
+    sg.setTransform(S, 0, 0, S, sw / 2, base);
+    try { drawFighter(f); } finally { ctx = velho; G = velhoG; }
+    lg.globalCompositeOperation = "source-over"; lg.drawImage(spr, 0, 0);
+    lg.globalCompositeOperation = "source-in"; lg.fillStyle = vago ? "#1e2433" : shade(L.shirt, -150); lg.fillRect(0, 0, sw, sh);
+    lg.globalCompositeOperation = "source-over";
+    const th = parado() ? 0.35 : Math.sin(t * 0.8 + p.fase) * 0.55, kx = Math.cos(th), prof = Math.sin(th) * 3.2 * S;
+    c.save(); c.translate(cx, pe); c.scale(kx, 1); c.translate(-sw / 2, -base);
+    for (let i = 6; i >= 1; i--) c.drawImage(sil, prof * i / 6, 0);
+    if (!vago) c.drawImage(spr, 0, 0);
+    else { c.globalAlpha = 0.9; c.drawImage(sil, 0, 0); }
+    c.restore();
+  }
+  function tudo(t) {
+    for (const p of lista) {
+      if (!p.canvas.isConnected) { lista.delete(p); continue; }
+      if (p.canvas.offsetParent !== null) desenhar(p, t);
+    }
+  }
+  return { criar, tudo, remover: p => lista.delete(p) };
+})();
+
+// Miniatura de mapa (fundo + caixas e barris). qual = índice em MAPS ou "rand".
+const fundosMapa = {};
+function fundoMapa(i) {
+  if (!fundosMapa[i]) {
+    const L = buildLevel(MAPS[i]), c = makeBackground(L), g = c.getContext("2d"), velho = ctx;
+    ctx = g; g.setTransform(2, 0, 0, 2, 0, 0);
+    try { L.objs.forEach(drawObj); } finally { ctx = velho; }
+    fundosMapa[i] = c;
+  }
+  return fundosMapa[i];
+}
+function miniaturaMapa(canvas, qual) {
+  const w = (canvas.width = 384), h = (canvas.height = 216), c = canvas.getContext("2d");
+  if (qual === "rand") {
+    const n = MAPS.length, k = 46;
+    MAPS.forEach((m, i) => {
+      const a = i === 0 ? -k * 2 : (i / n) * w, b = i === n - 1 ? w + k * 2 : ((i + 1) / n) * w;
+      c.save(); c.beginPath(); c.moveTo(a + k, 0); c.lineTo(b + k, 0); c.lineTo(b - k, h); c.lineTo(a - k, h); c.closePath(); c.clip();
+      c.drawImage(fundoMapa(i), 0, 0, w, h); c.restore();
+      if (i) { c.strokeStyle = "#0b0d12"; c.lineWidth = 5; c.beginPath(); c.moveTo(a + k, 0); c.lineTo(a - k, h); c.stroke(); }
+    });
+    c.fillStyle = "rgba(8,10,14,.5)"; c.fillRect(0, 0, w, h);
+    if (window.Icones) Icones.desenhar(c, "shuffle", w / 2 - 34, h / 2 - 34, 68, { cor: "#fff", traco: 2.2 });
+  } else c.drawImage(fundoMapa(qual), 0, 0, w, h);
 }
 
 function drawCrosshair(c) {
@@ -474,8 +790,6 @@ function drawCrosshair(c) {
   ctx.restore();
 }
 
-let toastMsg = null;
-function toast(t) { toastMsg = { t, until: performance.now() + 1200 }; }
 
 function render(state) {
   G = state;
@@ -521,9 +835,4 @@ function render(state) {
   if (G.suddenDeath && !G.ending) { ctx.strokeStyle = `rgba(229,72,77,${0.4 + Math.sin(performance.now() / 150) * 0.2})`; ctx.lineWidth = 8; ctx.strokeRect(4, 4, W - 8, H - 8); }
   if (!G.demo) { drawHUD(); drawBanner(); }
   if (G.crosshair) drawCrosshair(G.crosshair);
-  if (toastMsg && performance.now() < toastMsg.until) {
-    ctx.font = "bold 14px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(8,10,14,.8)"; ctx.fillRect(W / 2 - 80, H - 44, 160, 26);
-    ctx.fillStyle = "#fff"; ctx.fillText(toastMsg.t, W / 2, H - 26);
-  }
 }

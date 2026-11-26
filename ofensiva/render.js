@@ -654,6 +654,102 @@ R.project = function (x, y, z) {
   return [(cx / cw * 0.5 + 0.5) * canvas.clientWidth, (1 - (cy / cw * 0.5 + 0.5)) * canvas.clientHeight, cw];
 };
 
+/* ---------- Vitrine: prévia 3D de uma arma (contexto WebGL próprio, fundo transparente) ---------- */
+// const v = R.vitrine(canvas); v.mostrar("fuzilR"); v.girar(dx) (arrastar); v.parar()
+R.vitrine = function (cv) {
+  const g = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+  if (!g) return null;
+  const vs = `attribute vec3 p; attribute vec3 n; uniform mat4 PV, M; varying vec3 vn; varying vec3 vp;
+    void main(){ vec4 w = M * vec4(p, 1.0); vn = normalize((M * vec4(n, 0.0)).xyz); vp = w.xyz; gl_Position = PV * w; }`;
+  const fs = `precision mediump float; uniform vec3 cor, eye; varying vec3 vn; varying vec3 vp;
+    void main(){ vec3 n = normalize(vn); vec3 v = normalize(eye - vp);
+      vec3 L1 = normalize(vec3(0.5, 0.9, 0.35)), L2 = normalize(vec3(-0.8, 0.1, -0.5));
+      float d = max(dot(n, L1), 0.0) * 0.85 + max(dot(n, L2), 0.0) * 0.25 + 0.22;
+      float sp = pow(max(dot(reflect(-L1, n), v), 0.0), 24.0) * 0.35;
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.55;
+      vec3 c = cor * d + sp + rim * vec3(0.95, 0.75, 0.4);
+      gl_FragColor = vec4(c, 1.0); }`;
+  const mk = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
+  const pr = g.createProgram();
+  g.attachShader(pr, mk(g.VERTEX_SHADER, vs)); g.attachShader(pr, mk(g.FRAGMENT_SHADER, fs)); g.linkProgram(pr);
+  if (!g.getProgramParameter(pr, g.LINK_STATUS)) return null;
+  const U = n => g.getUniformLocation(pr, n);
+  const uPV = U("PV"), uM = U("M"), uCor = U("cor"), uEye = U("eye");
+  const aP = g.getAttribLocation(pr, "p"), aN = g.getAttribLocation(pr, "n");
+  // cubo unitário com normais
+  const v = [];
+  const face = (n, pts) => { for (const k of [0, 1, 2, 0, 2, 3]) v.push(...pts[k], ...n); };
+  const P = (x, y, z) => [x - 0.5, y - 0.5, z - 0.5];
+  face([0, 0, 1], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)]);
+  face([0, 0, -1], [P(1, 0, 0), P(0, 0, 0), P(0, 1, 0), P(1, 1, 0)]);
+  face([1, 0, 0], [P(1, 0, 1), P(1, 0, 0), P(1, 1, 0), P(1, 1, 1)]);
+  face([-1, 0, 0], [P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)]);
+  face([0, 1, 0], [P(0, 1, 1), P(1, 1, 1), P(1, 1, 0), P(0, 1, 0)]);
+  face([0, -1, 0], [P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1)]);
+  const buf = g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER, buf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.STATIC_DRAW);
+  g.enable(g.DEPTH_TEST); g.enable(g.CULL_FACE);
+  // equipamentos sem modelo próprio: caixas montadas aqui
+  const EXTRA = {
+    colete: [[0, 0, 0, 0.42, 0.5, 0.14, [0.3, 0.32, 0.24]], [0, 0.05, -0.08, 0.36, 0.3, 0.04, [0.24, 0.26, 0.2]], [-0.13, 0.3, 0, 0.1, 0.12, 0.12, [0.3, 0.32, 0.24]], [0.13, 0.3, 0, 0.1, 0.12, 0.12, [0.3, 0.32, 0.24]], [0, -0.12, -0.085, 0.3, 0.08, 0.03, [0.2, 0.2, 0.18]]],
+    capacete: [[0, 0, 0, 0.4, 0.16, 0.44, [0.26, 0.3, 0.22]], [0, 0.1, 0, 0.32, 0.1, 0.36, [0.26, 0.3, 0.22]], [0, 0.16, 0, 0.2, 0.06, 0.24, [0.26, 0.3, 0.22]], [0, -0.06, -0.2, 0.42, 0.04, 0.1, [0.2, 0.22, 0.18]], [0, 0.02, -0.15, 0.08, 0.06, 0.06, [0.1, 0.1, 0.1]], [0, -0.17, -0.05, 0.31, 0.12, 0.33, [0.1, 0.1, 0.1]], [0, -0.1, 0.02, 0.36, 0.06, 0.36, [0.26, 0.3, 0.22]]],
+    kit: [[0, 0, 0, 0.36, 0.22, 0.12, [0.55, 0.12, 0.1]], [0, 0.14, 0, 0.14, 0.05, 0.03, [0.1, 0.1, 0.1]], [0, 0, -0.062, 0.05, 0.13, 0.01, [0.95, 0.95, 0.95]], [0, 0, -0.062, 0.13, 0.05, 0.01, [0.95, 0.95, 0.95]]],
+  };
+  let parts = null, caixa = null, ang = 0, arrasto = 0, t0 = performance.now(), raf = 0, viva = true;
+  function mostrar(w) {
+    parts = GUNS[w] || EXTRA[w] || null;
+    if (!parts) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of parts) { x0 = Math.min(x0, p[0] - p[3] / 2); x1 = Math.max(x1, p[0] + p[3] / 2); y0 = Math.min(y0, p[1] - p[4] / 2); y1 = Math.max(y1, p[1] + p[4] / 2); z0 = Math.min(z0, p[2] - p[5] / 2); z1 = Math.max(z1, p[2] + p[5] / 2); }
+    caixa = { c: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], r: Math.max(x1 - x0, y1 - y0, z1 - z0) / 2 };
+  }
+  function desenhar(now) {
+    if (!viva) return;
+    raf = requestAnimationFrame(desenhar);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    g.viewport(0, 0, w, h);
+    g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    if (!parts) return;
+    const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+    const parado = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ang += (parado ? 0 : dt * 0.55) + arrasto; arrasto *= 0.85;
+    const asp = w / h, fov = 0.5;
+    // distância para caber o modelo (largura ou altura)
+    const r = caixa.r, dist = r / Math.tan(fov / 2) / Math.min(1, asp) * 1.12;
+    const proj = persp(fov, asp, 0.01, dist * 4);
+    const vw = ident(new Float32Array(16));
+    rotX(vw, 0.22); translate(vw, 0, -dist * 0.22, -dist);
+    const PV = mul(new Float32Array(16), proj, vw);
+    g.useProgram(pr);
+    g.uniformMatrix4fv(uPV, false, PV);
+    g.uniform3f(uEye, 0, dist * 0.22 * 1.0, dist);
+    g.bindBuffer(g.ARRAY_BUFFER, buf);
+    g.enableVertexAttribArray(aP); g.vertexAttribPointer(aP, 3, g.FLOAT, false, 24, 0);
+    g.enableVertexAttribArray(aN); g.vertexAttribPointer(aN, 3, g.FLOAT, false, 24, 12);
+    const base = ident(new Float32Array(16));
+    // de lado (cano para a direita), balançando
+    rotY(base, -Math.PI / 2 + Math.sin(ang) * 0.75 + (ang - Math.sin(ang)) * 0);
+    translate(base, -caixa.c[0], -caixa.c[1], -caixa.c[2]);
+    const m = new Float32Array(16);
+    for (const p of parts) {
+      copy(base, m); translate(m, p[0], p[1], p[2]); scale(m, p[3], p[4], p[5]);
+      g.uniformMatrix4fv(uM, false, m);
+      const c = p[6];
+      g.uniform3f(uCor, c[0] * 1.25 + 0.03, c[1] * 1.25 + 0.03, c[2] * 1.25 + 0.03);
+      g.drawArrays(g.TRIANGLES, 0, 36);
+    }
+  }
+  raf = requestAnimationFrame(desenhar);
+  return {
+    mostrar,
+    girar(dx) { arrasto += dx * 0.004; },
+    parar() { viva = false; cancelAnimationFrame(raf); },
+  };
+};
+
 /* ---------- Som ---------- */
 
 const S = { ctx: null, vol: 0.6, muted: false, lx: 0, ly: 0, lz: 0, lyaw: 0 };

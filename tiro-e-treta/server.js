@@ -14,8 +14,9 @@ const M = require("./motor.js");
 
 let PORT = Number(process.env.PORT) || 3000;
 let BASE = "/";
+let NOME_SALA = "";
 const SNAP_HZ = 40;
-const MAX_SEATS = 4;
+let MAX_SEATS = 4; // lutadores por partida (humanos + bots); a sala pode limitar a menos
 const KEYS = ["left", "right", "up", "down", "shoot", "melee", "grenade"];
 const PRESS_KEYS = ["up", "shoot", "melee", "grenade"]; // toques rápidos não se perdem
 const GUN_IDX = [null, ...Object.keys(M.GUNS)];
@@ -116,7 +117,7 @@ function cleanName(n, seat) {
 
 function lobbyMsg(p) {
   return JSON.stringify({
-    t: "lobby", phase, cfg, results,
+    t: "lobby", phase, cfg, results, max: MAX_SEATS, sala: NOME_SALA,
     you: { seat: p ? p.seat : -1, host: !!p && p.token === hostToken, token: p && p.token },
     players: players.filter(x => x.seat >= 0).sort((a, b) => a.seat - b.seat)
       .map(x => ({ seat: x.seat, name: x.name, on: connected(x), host: x.token === hostToken })),
@@ -280,11 +281,12 @@ function sendSnapshot() {
   };
   if (g.banner !== lastSent.banner) {
     lastSent.banner = g.banner;
-    s.bn = g.banner ? [g.banner.text, g.banner.sub || "", g.banner.color || "", g.banner.dur, r2(g.banner.t)] : 0;
+    s.bn = g.banner ? [g.banner.text, g.banner.sub || "", g.banner.color || "", g.banner.dur, r2(g.banner.t), g.banner.kind || ""] : 0;
   }
   if (g.feed[0] !== lastSent.feedTop || g.feed.length !== lastSent.feedLen) {
     lastSent.feedTop = g.feed[0]; lastSent.feedLen = g.feed.length;
-    s.fd = g.feed.map(e => [e.text, r2(e.t)]);
+    // [texto, idade, causa, quem abateu, vítima, cor de quem abateu, cor da vítima] (o cliente desenha o ícone da causa)
+    s.fd = g.feed.map(e => [e.text, r2(e.t), e.c || "", e.k || "", e.v || "", e.ca || "", e.cb || ""]);
   }
   pendingEvents = [];
   const text = JSON.stringify(s);
@@ -292,7 +294,8 @@ function sendSnapshot() {
 }
 
 let last = performance.now(), acc = 0, snapAcc = 0;
-setInterval(() => {
+const timers = [];
+timers.push(setInterval(() => {
   const now = performance.now();
   const real = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -314,16 +317,16 @@ setInterval(() => {
   if (anyHuman) lastNoHumans = 0;
   else if (!lastNoHumans) lastNoHumans = now;
   else if (now - lastNoHumans > 5000) { phase = "lobby"; lastNoHumans = 0; broadcastLobby(); }
-}, 1000 / 60);
+}, 1000 / 60));
 
 // limpa quem saiu há tempo (fora de partida)
-setInterval(() => {
+timers.push(setInterval(() => {
   if (phase === "play") return;
   const before = players.length;
   for (let i = players.length - 1; i >= 0; i--)
     if (!connected(players[i]) && Date.now() - players[i].lastSeen > 15000) players.splice(i, 1);
   if (players.length !== before) broadcastLobby();
-}, 3000);
+}, 3000));
 
 /* ---------- HTTP ---------- */
 
@@ -341,10 +344,28 @@ const FILES = {
   "/index.html": ["online.html", "text/html; charset=utf-8"],
   "/motor.js": ["motor.js", "text/javascript; charset=utf-8"],
   "/visual.js": ["visual.js", "text/javascript; charset=utf-8"],
+  "/icones-extra.js": ["icones-extra.js", "text/javascript; charset=utf-8"],
 };
+
+// Kit de interface comum (/ui/*). Dentro do hub quem serve é o hub; aqui é só para rodar o jogo sozinho.
+const UI_DIR = path.join(__dirname, "../ui");
+const UI_TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8" };
+function serveUI(res, pathname) {
+  let rel;
+  try { rel = decodeURIComponent(pathname.slice(4)); } catch { rel = ""; }
+  const file = path.normalize(path.join(UI_DIR, rel));
+  const type = UI_TYPES[path.extname(file)];
+  if (!rel || !type || !file.startsWith(UI_DIR + path.sep) || rel.split(/[\\/]/).some(p => p.startsWith("."))) { res.writeHead(404); return res.end("Não encontrado"); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Não encontrado"); }
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache" });
+    res.end(data);
+  });
+}
 
 function handle(req, res, pathname) {
   if (pathname === undefined) pathname = new URL(req.url, "http://x").pathname;
+  if (pathname.startsWith("/ui/") && req.method === "GET") return serveUI(res, pathname);
   const f = FILES[pathname];
   if (!f || req.method !== "GET") { res.writeHead(404); return res.end("Não encontrado"); }
   fs.readFile(path.join(__dirname, f[0]), (err, data) => {
@@ -370,14 +391,31 @@ function upgrade(req, socket, head, pathname) {
 
 module.exports = {
   handle, upgrade, lanAddresses,
-  configure({ port, base } = {}) { if (port) PORT = port; if (base) BASE = base; },
+  configure({ port, base, max, nomeSala } = {}) {
+    if (port) PORT = port;
+    if (nomeSala) NOME_SALA = String(nomeSala).slice(0, 40);
+    if (base) BASE = base;
+    if (Number.isInteger(max) && max >= 2 && max <= 4) MAX_SEATS = max;
+  },
+  // Usado pela lista de salas do hub.
+  info() {
+    return {
+      jogadores: players.filter(p => p.seat >= 0).length,
+      conectados: sockets.size,
+      fase: phase === "play" ? "jogando" : phase === "over" ? "fim" : "espera",
+    };
+  },
+  destruir() {
+    timers.forEach(clearInterval);
+    for (const ws of [...sockets]) ws.close();
+  },
 };
 
 if (require.main === module) {
   const server = http.createServer((req, res) => handle(req, res));
   server.on("upgrade", (req, socket, head) => upgrade(req, socket, head));
   server.listen(PORT, "0.0.0.0", () => {
-    console.log("🔫 Tiro & Treta Online rodando!");
+    console.log("Tiro & Treta Online rodando!");
     console.log("Abra no navegador (mesma rede Wi-Fi):");
     console.log(`  http://localhost:${PORT}`);
     lanAddresses().forEach(ip => console.log(`  http://${ip}:${PORT}`));

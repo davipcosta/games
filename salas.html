@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>Salas</title>
+<link rel="stylesheet" href="/ui/ui.css">
+<style>
+  [hidden] { display: none !important; }
+  :root { --ui-acento-2: color-mix(in srgb, var(--ui-acento) 60%, #fff); --cor2: var(--ui-info); }
+  body { min-height: 100vh; overflow-x: hidden;
+    background: radial-gradient(900px 460px at 20% -160px, color-mix(in srgb, var(--ui-acento) 18%, transparent), transparent 70%),
+                radial-gradient(700px 420px at 100% 0, color-mix(in srgb, var(--cor2) 12%, transparent), transparent 70%), var(--ui-fundo); }
+  main { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
+
+  /* ---------- topo ---------- */
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .topo .ui-btn--fantasma { padding: 0 12px 0 8px; color: var(--ui-suave); }
+  .topo .ui-btn--fantasma:hover { color: var(--ui-texto); }
+  .ao-vivo { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; color: var(--ui-suave); }
+  .ao-vivo .ui-ponto { --p-cor: var(--ui-ok); }
+  .ao-vivo.caiu .ui-ponto { --p-cor: var(--ui-perigo); animation: none; }
+
+  header.hero { display: flex; align-items: center; gap: 22px; margin: 22px 0 30px; }
+  .palco { flex: none; perspective: 520px; width: 78px; height: 78px; margin: 0 6px 0 14px; }
+  .cubo { position: relative; width: 78px; height: 78px; transform-style: preserve-3d; animation: gira 16s linear infinite; }
+  .cubo > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 16px; color: var(--ui-acento-texto);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--f) 70%, #fff), var(--f) 55%, color-mix(in srgb, var(--f) 68%, #000));
+    border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 0 18px rgb(0 0 0 / .25); }
+  .cubo > :nth-child(1) { transform: translateZ(39px); }
+  .cubo > :nth-child(2) { transform: rotateY(90deg) translateZ(39px); }
+  .cubo > :nth-child(3) { transform: rotateY(180deg) translateZ(39px); }
+  .cubo > :nth-child(4) { transform: rotateY(-90deg) translateZ(39px); }
+  .cubo > :nth-child(5) { transform: rotateX(90deg) translateZ(39px); }
+  .cubo > :nth-child(6) { transform: rotateX(-90deg) translateZ(39px); }
+  @keyframes gira { from { transform: rotateX(-20deg) rotateY(0); } to { transform: rotateX(-20deg) rotateY(360deg); } }
+  .hero h1 { font-size: clamp(1.9rem, 5.5vw, 3.1rem); }
+  .hero .ui-sub { margin-top: 8px; font-size: 1rem; }
+  .atalho { margin-top: 12px; padding: 6px 12px; font-size: .8rem; text-decoration: none; display: none; }
+  @media (max-width: 880px) { .atalho:not([hidden]) { display: inline-flex; } }
+  .resumo { display: flex; flex-wrap: wrap; gap: 8px; }
+  .resumo:empty { display: none; }
+
+  /* ---------- colunas ---------- */
+  .colunas { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .lateral { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
+  @media (max-width: 880px) { .colunas { grid-template-columns: 1fr; } .lateral { position: static; } }
+  .ui-painel h2, .lista-cab h2 { display: flex; align-items: center; gap: 10px; }
+  .ui-painel h2 .ui-ic { color: var(--ui-acento); }
+
+  .criar { position: relative; border-color: color-mix(in srgb, var(--ui-acento) 40%, var(--ui-linha));
+    box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--ui-acento) 70%, transparent), var(--ui-sombra); }
+  .criar::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; border-radius: var(--ui-raio) var(--ui-raio) 0 0;
+    background: linear-gradient(90deg, var(--ui-acento), var(--cor2)); }
+  .criar .ui-segmentos { display: flex; }
+  .criar .ui-segmentos > button { flex: 1 1 0; min-width: 34px; padding: 0 4px; min-height: 40px; }
+  .fixo { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: var(--ui-raio-p);
+    background: var(--ui-fundo); border: 1px solid var(--ui-linha); font-weight: 700; }
+  .fixo .ui-ic { color: var(--ui-acento); }
+  .privada { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: 12px; cursor: pointer;
+    background: var(--ui-painel-2); border: 1px solid var(--ui-linha); transition: border-color .15s, background .15s; }
+  .privada:has(input:checked) { border-color: color-mix(in srgb, var(--ui-acento) 60%, transparent); background: color-mix(in srgb, var(--ui-acento) 9%, var(--ui-painel-2)); }
+  .privada .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--ui-painel-3); color: var(--ui-suave); }
+  .privada:has(input:checked) .ic { color: var(--ui-acento); }
+  .privada b { display: block; font-size: .92rem; }
+  .privada small { display: block; color: var(--ui-suave); font-size: .8rem; line-height: 1.35; margin-top: 2px; }
+  .erro { display: flex; align-items: center; gap: 6px; color: var(--ui-perigo); font-size: .85rem; font-weight: 600; min-height: 1.3em; margin: 10px 0 0; }
+  .erro:empty { margin: 0; min-height: 0; }
+
+  /* código: 4 caixas sobre um campo único */
+  .codigo { display: flex; gap: 10px; }
+  .caixas { position: relative; flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .caixas > span { height: 52px; display: grid; place-items: center; border-radius: 11px; font: 800 1.5rem var(--ui-fonte-mono); color: var(--ui-texto);
+    background: color-mix(in srgb, var(--ui-fundo) 70%, var(--ui-painel)); border: 1px solid var(--ui-linha); box-shadow: inset 0 2px 4px rgb(0 0 0 / .25);
+    transition: border-color .15s, box-shadow .15s, transform .15s; }
+  .caixas > span.cheia { border-color: var(--ui-linha-forte); }
+  .caixas.foco > span.atual { border-color: var(--ui-acento); box-shadow: inset 0 2px 4px rgb(0 0 0 / .25), 0 0 0 3px color-mix(in srgb, var(--ui-acento) 28%, transparent); }
+  .caixas.foco > span.atual:empty::after { content: ""; width: 2px; height: 24px; background: var(--ui-acento); animation: pisca 1s steps(1) infinite; }
+  @keyframes pisca { 50% { opacity: 0; } }
+  .caixas.treme { animation: treme .35s; }
+  @keyframes treme { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .caixas input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; cursor: text; }
+  .codigo .ui-btn { min-height: 52px; }
+  .dica { color: var(--ui-suave); font-size: .82rem; line-height: 1.45; margin: 12px 0 0; display: flex; gap: 8px; align-items: flex-start; }
+  .dica .ui-ic { margin-top: 1px; }
+
+  /* ---------- lista de salas ---------- */
+  .lista-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  .lista-cab h2 .ui-contador { font-size: .75rem; height: 22px; min-width: 22px; }
+  .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+  .sala { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px;
+    background: var(--ui-vidro); border: 1px solid var(--ui-linha); box-shadow: var(--ui-sombra);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: border-color .2s; }
+  .sala:hover { border-color: color-mix(in srgb, var(--ui-acento) 45%, var(--ui-linha)); }
+  .sala.nova { animation: ui-sobe .45s var(--ui-curva) both; animation-delay: calc(var(--i, 0) * 50ms); }
+  .sala .cima { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .sala .nome { font: 800 1.08rem/1.2 var(--ui-fonte-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sala .meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ui-suave); font-size: .78rem; }
+  .cod { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; height: 26px; border-radius: 8px; cursor: pointer;
+    font: 800 .82rem var(--ui-fonte-mono); letter-spacing: .14em; color: var(--ui-texto); background: var(--ui-painel-2); border: 1px solid var(--ui-linha); }
+  .cod:hover { border-color: var(--ui-linha-forte); }
+  .cod .ui-ic { color: var(--ui-suave); }
+  .assentos { display: flex; flex-wrap: wrap; gap: 6px; }
+  .assento { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .assento.ui-avatar { --a-cor: var(--ui-acento); color: var(--ui-acento-texto); }
+  .assento.bot { --a-cor: color-mix(in srgb, var(--cor2) 55%, var(--ui-painel-3)); color: #fff; }
+  .assento.livre { border: 1.5px dashed var(--ui-linha-forte); color: var(--ui-linha-forte); }
+  .assentos.mini .assento { width: 22px; height: 22px; }
+  .assentos.mini .assento .ui-ic { width: 12px; height: 12px; }
+  .baixo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ui-linha); }
+  .vagas { font-size: .85rem; color: var(--ui-suave); line-height: 1.3; }
+  .vagas b { color: var(--ui-texto); font: 800 1.15rem var(--ui-fonte-titulo); font-variant-numeric: tabular-nums; }
+  .barra-vagas { height: 4px; width: 100%; border-radius: 99px; background: var(--ui-painel-3); overflow: hidden; margin-top: 6px; }
+  .barra-vagas i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ui-acento), var(--cor2)); transition: width .4s var(--ui-curva); }
+  .selo-espera { --s-cor: var(--ui-ok); }
+  .selo-jogando { --s-cor: var(--ui-alerta); }
+  .selo-fim { --s-cor: var(--ui-suave); }
+
+  /* estados */
+  .estado { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+    padding: 44px 20px; border-radius: 18px; border: 1.5px dashed var(--ui-linha); background: color-mix(in srgb, var(--ui-painel) 55%, transparent); }
+  .estado .orbe { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 10px; color: var(--ui-acento);
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ui-acento) 30%, var(--ui-painel-3)), var(--ui-painel-2) 70%);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--ui-acento) 7%, transparent), 0 0 0 16px color-mix(in srgb, var(--ui-acento) 4%, transparent); }
+  .estado.erro-con .orbe { color: var(--ui-perigo);
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ui-perigo) 30%, var(--ui-painel-3)), var(--ui-painel-2) 70%);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--ui-perigo) 8%, transparent); }
+  .estado b { font: 800 1.15rem var(--ui-fonte-titulo); }
+  .estado p { margin: 0 0 12px; color: var(--ui-suave); max-width: 340px; }
+  .estado .flutua { animation: flutua 3s ease-in-out infinite; }
+  @keyframes flutua { 50% { transform: translateY(-6px); } }
+  .esqueleto { height: 172px; border-radius: 16px; border: 1px solid var(--ui-linha);
+    background: linear-gradient(100deg, var(--ui-painel) 30%, var(--ui-painel-2) 50%, var(--ui-painel) 70%) 0 0 / 300% 100%; animation: brilho 1.4s linear infinite; }
+  @keyframes brilho { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+
+  /* rodapé: endereços */
+  .convite { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+  .convite .txt { display: flex; align-items: center; gap: 12px; }
+  .convite .txt > .ui-ic { color: var(--ui-ok); flex: none; }
+  .convite .txt small { display: block; color: var(--ui-suave); font-size: .8rem; }
+  .ends { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .end { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 40px; padding: 0 6px 0 12px; border-radius: 10px;
+    background: var(--ui-fundo); border: 1px solid var(--ui-linha); font: 700 .85rem var(--ui-fonte-mono); color: var(--ui-texto); cursor: pointer; }
+  .end span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .end:hover { border-color: var(--ui-linha-forte); }
+  .end .ui-ic { color: var(--ui-suave); flex: none; }
+  .nota { margin-top: 14px; text-align: center; color: var(--ui-suave); font-size: .8rem; display: flex; justify-content: center; align-items: center; gap: 6px; }
+
+  @media (max-width: 560px) {
+    header.hero { gap: 16px; margin: 16px 0 22px; }
+    .palco, .cubo { width: 60px; height: 60px; }
+    .palco { margin: 0 2px 0 14px; }
+    .cubo > span { border-radius: 13px; }
+    .cubo > :nth-child(1) { transform: translateZ(30px); } .cubo > :nth-child(2) { transform: rotateY(90deg) translateZ(30px); }
+    .cubo > :nth-child(3) { transform: rotateY(180deg) translateZ(30px); } .cubo > :nth-child(4) { transform: rotateY(-90deg) translateZ(30px); }
+    .cubo > :nth-child(5) { transform: rotateX(90deg) translateZ(30px); } .cubo > :nth-child(6) { transform: rotateX(-90deg) translateZ(30px); }
+    .cubo .ui-ic { width: 28px; height: 28px; }
+    .hero .ui-sub { font-size: .92rem; }
+    .ao-vivo .rotulo { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cubo { animation: none; transform: rotateX(-20deg) rotateY(-30deg); } }
+</style>
+</head>
+<body class="ui">
+<main>
+  <nav class="topo ui-entra">
+    <a class="ui-btn ui-btn--fantasma" id="hub" href="../"><i data-icone="arrow-left" data-tamanho="18"></i>Hub</a>
+    <span class="ao-vivo" id="aoVivo"><span class="ui-ponto ui-ponto--pulsa"></span><span class="rotulo">Atualizando ao vivo</span></span>
+  </nav>
+
+  <header class="hero">
+    <div class="palco ui-entra" style="--i:1" aria-hidden="true"><div class="cubo" id="cubo"></div></div>
+    <div class="ui-entra" style="--i:2; min-width:0">
+      <div class="ui-sobretitulo">Salas</div>
+      <h1 class="ui-titulo" id="titulo">Carregando…</h1>
+      <p class="ui-sub">Crie uma sala e mande o código para a galera, ou entre numa que já está aberta.</p>
+      <a class="ui-selo ui-selo--acento atalho" id="atalho" href="#tituloLista" hidden></a>
+    </div>
+  </header>
+
+  <div class="colunas">
+    <aside class="lateral">
+      <form class="ui-painel criar ui-entra" style="--i:3" id="criar" autocomplete="off">
+        <h2 class="ui-titulo ui-titulo--m" style="margin-bottom:16px"><i data-icone="plus" data-tamanho="20"></i>Criar sala</h2>
+        <label class="ui-campo"><span class="ui-rotulo">Nome da sala</span>
+          <span class="ui-input-icone"><i data-icone="pencil" data-tamanho="16"></i>
+            <input class="ui-input" type="text" id="nome" maxlength="30" placeholder="Ex.: Galera do trabalho"></span></label>
+        <div class="ui-campo"><span class="ui-rotulo" id="rotuloQtd">Máximo de jogadores</span>
+          <div id="qtd"><div class="ui-segmentos" aria-hidden="true"><button type="button" disabled>&nbsp;</button></div></div></div>
+        <label class="privada"><span class="ic"><i data-icone="lock" data-tamanho="18"></i></span>
+          <span style="flex:1"><b>Sala privada</b><small>Não aparece na lista: só entra quem tiver o código ou o link.</small></span>
+          <input type="checkbox" class="ui-alternar" id="privada"></label>
+        <button class="ui-btn ui-btn--pri ui-btn--g ui-btn--bloco" id="btnCriar" type="submit"><i data-icone="play"></i><span>Criar e entrar</span></button>
+        <p class="erro" id="erroCriar" role="alert"></p>
+      </form>
+
+      <form class="ui-painel ui-entra" style="--i:4" id="porCodigo" autocomplete="off">
+        <h2 class="ui-titulo ui-titulo--s" style="margin-bottom:12px"><i data-icone="key-round" data-tamanho="18"></i>Entrar com código</h2>
+        <div class="codigo">
+          <div class="caixas" id="caixas"><span></span><span></span><span></span><span></span>
+            <input type="text" id="codigo" maxlength="4" aria-label="Código da sala, 4 letras" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+          <button class="ui-btn" type="submit" id="btnCodigo" aria-label="Entrar na sala"><i data-icone="log-in"></i></button>
+        </div>
+        <p class="erro" id="erroCodigo" role="alert"></p>
+        <p class="dica"><i data-icone="info" data-tamanho="15"></i><span>Toda sala tem um código de 4 letras. Salas privadas só são achadas assim.</span></p>
+      </form>
+    </aside>
+
+    <section class="ui-entra" style="--i:5" aria-labelledby="tituloLista">
+      <div class="lista-cab">
+        <h2 class="ui-titulo ui-titulo--m" id="tituloLista">Salas abertas <span class="ui-contador" id="contagem" hidden></span></h2>
+        <div class="resumo" id="resumo"></div>
+      </div>
+      <div class="lista" id="lista" aria-live="polite"><div class="esqueleto"></div><div class="esqueleto"></div></div>
+    </section>
+  </div>
+
+  <section class="ui-painel convite" id="convite" hidden>
+    <div class="txt"><i data-icone="wifi" data-tamanho="22"></i><div><b>Chame a galera</b><small>Nos outros aparelhos da mesma rede Wi-Fi, abra:</small></div></div>
+    <div class="ends" id="ends"></div>
+  </section>
+  <p class="nota"><i data-icone="clock" data-tamanho="14"></i>Salas vazias fecham sozinhas depois de um minuto e meio.</p>
+</main>
+
+<script src="/ui/icones.js"></script>
+<script src="/ui/ui.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ic = (nome, t = 16) => Icones.svg(nome, { tamanho: t });
+const FASE = {
+  espera: { nome: "Esperando", icone: "hourglass" },
+  jogando: { nome: "Em partida", icone: "gamepad-2" },
+  fim: { nome: "Terminou", icone: "trophy" },
+};
+let J = null, maxEscolhido = null, carregou = false, enderecos = [], ultimoHtml = "", vistas = new Set(), falhas = 0;
+
+const textoSobre = hex => { const n = parseInt(String(hex).slice(1), 16), l = (.299 * (n >> 16 & 255) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; return l > .55 ? "#17110a" : "#fff"; };
+const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+function idade(ms) {
+  const m = Math.floor((Date.now() - ms) / 60000);
+  return m < 1 ? "agora" : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`;
+}
+function linkSala(codigo) {
+  return (enderecos[0] || location.origin + location.pathname.replace(/[^/]*$/, "")) + "s/" + codigo + "/";
+}
+function irPara(codigo) { location.href = "s/" + codigo + "/"; }
+
+function aplicarJogo(j) {
+  if (J) return;
+  J = j;
+  const cor = j.cor || "#ff5a3c", cor2 = j.cor2 || "#5aa9ff", raiz = document.documentElement.style;
+  document.title = `${j.nome} · Salas`;
+  raiz.setProperty("--ui-acento", cor);
+  raiz.setProperty("--ui-acento-texto", textoSobre(cor));
+  raiz.setProperty("--cor2", cor2);
+  document.querySelector('meta[name="theme-color"]').content = cor;
+  $("titulo").textContent = j.nome;
+  $("hub").href = j.hub || "../";
+  const icone = j.icone && Icones.tem(j.icone) ? j.icone : "gamepad-2";
+  const tons = [cor, `color-mix(in srgb, ${cor} 70%, ${cor2})`, cor, `color-mix(in srgb, ${cor} 70%, ${cor2})`, cor2, cor2];
+  $("cubo").innerHTML = tons.map(t => `<span style="--f:${t}">${ic(icone, 34)}</span>`).join("");
+
+  maxEscolhido = j.padrao;
+  const q = $("qtd");
+  if (j.min === j.max) {
+    q.innerHTML = `<div class="fixo">${ic("users", 18)}${j.max} jogadores<span class="ui-sub" style="font-weight:500;font-size:.85rem">· sempre</span></div>`;
+  } else {
+    q.innerHTML = `<div class="ui-segmentos" role="radiogroup" aria-labelledby="rotuloQtd">${Array.from({ length: j.max - j.min + 1 }, (_, k) => {
+      const n = j.min + k;
+      return `<button type="button" role="radio" data-n="${n}" aria-checked="${n === maxEscolhido}" class="${n === maxEscolhido ? "on" : ""}">${n}</button>`;
+    }).join("")}</div>`;
+    q.onclick = e => {
+      const b = e.target.closest("button[data-n]"); if (!b) return;
+      maxEscolhido = +b.dataset.n;
+      for (const x of q.querySelectorAll("button")) { const on = +x.dataset.n === maxEscolhido; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); }
+    };
+  }
+  UI.fundo3d({ cores: [cor, cor2, cor], formas: j.formas?.length ? j.formas : undefined, quantidade: 14, intensidade: .45, velocidade: .8 });
+}
+
+function assentos(s) {
+  const bots = s.bots || 0, mini = s.max > 8;
+  let h = "";
+  for (let k = 0; k < s.max; k++) {
+    if (k < s.jogadores) h += `<span class="assento ui-avatar" title="Jogador">${ic("user", mini ? 12 : 15)}</span>`;
+    else if (k < s.jogadores + bots) h += `<span class="assento ui-avatar bot" title="Bot">${ic("bot", mini ? 12 : 15)}</span>`;
+    else h += `<span class="assento livre" title="Vaga livre"></span>`;
+  }
+  return `<div class="assentos${mini ? " mini" : ""}" aria-hidden="true">${h}</div>`;
+}
+
+function cartao(s, k) {
+  const bots = s.bots || 0, ocupadas = Math.min(s.max, s.jogadores + bots), cheia = ocupadas >= s.max;
+  const f = FASE[s.fase] || { nome: s.fase, icone: "circle-help" };
+  let acao;
+  if (s.fase === "espera" && !cheia) acao = `<a class="ui-btn ui-btn--pri ui-btn--p" href="s/${s.codigo}/">${ic("log-in", 16)}Entrar</a>`;
+  else if (J.espectadores) acao = `<a class="ui-btn ui-btn--p" href="s/${s.codigo}/">${ic("eye", 16)}${s.fase === "fim" ? "Ver" : "Assistir"}</a>`;
+  else acao = `<a class="ui-btn ui-btn--contorno ui-btn--p" href="s/${s.codigo}/">${ic("door-open", 16)}Abrir</a>`;
+  const livres = s.max - ocupadas;
+  return `<article class="sala${vistas.has(s.codigo) ? "" : " nova"}" style="--i:${k}" data-codigo="${s.codigo}">
+    <div class="cima">
+      <div style="min-width:0">
+        <div class="nome" title="${esc(s.nome)}">${esc(s.nome)}</div>
+        <div class="meta">${ic("clock", 13)}<span>criada ${idade(s.criada)}</span></div>
+      </div>
+      <span class="ui-selo selo-${esc(s.fase)}">${ic(f.icone, 12)}${esc(f.nome)}</span>
+    </div>
+    ${assentos(s)}
+    <div>
+      <div class="vagas"><b>${s.jogadores}</b>/${s.max} ${s.jogadores === 1 ? "jogador" : "jogadores"}${bots ? ` · ${plural(bots, "bot", "bots")}` : ""}${
+        cheia ? " · cheia" : s.fase === "espera" ? ` · ${plural(livres, "vaga", "vagas")}` : ""}</div>
+      <div class="barra-vagas"><i style="width:${(ocupadas / s.max * 100).toFixed(0)}%"></i></div>
+    </div>
+    <div class="baixo">
+      <button type="button" class="cod" data-copiar="${s.codigo}" aria-label="Copiar link da sala ${s.codigo}" data-dica="Copiar link">${s.codigo}${ic("link", 14)}</button>
+      ${acao}
+    </div>
+  </article>`;
+}
+
+function estado(tipo) {
+  if (tipo === "vazio") return `<div class="estado"><div class="orbe flutua">${ic(J?.icone && Icones.tem(J.icone) ? J.icone : "users", 34)}</div>
+    <b>Nenhuma sala aberta</b><p>Crie a primeira e mande o código para a galera entrar.</p>
+    <button type="button" class="ui-btn ui-btn--pri" id="criarPrimeira">${ic("plus", 18)}Criar a primeira sala</button></div>`;
+  return `<div class="estado erro-con"><div class="orbe">${ic("wifi-off", 32)}</div>
+    <b>Sem conexão com o servidor</b><p>Confira se o computador que roda o jogo continua ligado. Tentando de novo…</p>
+    ${ic("loader-circle", 22).replace('class="ui-ic"', 'class="ui-ic ui-girando" style="color:var(--ui-suave)"')}</div>`;
+}
+
+function mostrarEnderecos(lista) {
+  const chave = lista.join("|");
+  if (chave === enderecos.join("|") && carregou) return;
+  enderecos = lista;
+  $("convite").hidden = !lista.length;
+  $("ends").innerHTML = lista.map(a => `<button type="button" class="end" data-copiar-end="${esc(a)}" aria-label="Copiar ${esc(a)}"><span>${esc(a.replace(/^https?:\/\//, ""))}</span>${ic("copy", 15)}</button>`).join("");
+}
+
+async function atualizar() {
+  try {
+    const r = await fetch("salas", { cache: "no-store" });
+    const d = await r.json();
+    aplicarJogo(d.jogo);
+    mostrarEnderecos(d.enderecos || []);
+    carregou = true; falhas = 0;
+    $("aoVivo").classList.remove("caiu");
+    $("aoVivo").querySelector(".rotulo").textContent = "Atualizando ao vivo";
+    const n = d.salas.length, jog = d.salas.reduce((a, s) => a + s.jogadores, 0);
+    $("contagem").hidden = !n; $("contagem").textContent = n;
+    $("atalho").hidden = !n;
+    $("atalho").innerHTML = `${ic("arrow-down", 13)}Ver ${plural(n, "sala aberta", "salas abertas")}`;
+    $("resumo").innerHTML = jog ? `<span class="ui-selo ui-selo--ok"><span class="ui-ponto ui-ponto--pulsa" style="width:6px;height:6px"></span>${plural(jog, "pessoa jogando", "pessoas jogando")}</span>` : "";
+    const html = n ? d.salas.map(cartao).join("") : estado("vazio");
+    if (html !== ultimoHtml) {
+      ultimoHtml = html;
+      $("lista").innerHTML = html;
+      d.salas.forEach(s => vistas.add(s.codigo));
+      ultimoHtml = n ? d.salas.map(cartao).join("") : html; // sem a classe "nova" na próxima comparação
+    }
+  } catch {
+    falhas++;
+    $("aoVivo").classList.add("caiu");
+    $("aoVivo").querySelector(".rotulo").textContent = "Reconectando…";
+    if (!carregou) { const h = estado("erro"); if (h !== ultimoHtml) { ultimoHtml = h; $("lista").innerHTML = h; } }
+  }
+}
+
+// Copiar código/link e endereços; botão do estado vazio.
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-copiar]");
+  if (c) return UI.copiar(linkSala(c.dataset.copiar));
+  const a = e.target.closest("[data-copiar-end]");
+  if (a) return UI.copiar(a.dataset.copiarEnd);
+  if (e.target.closest("#criarPrimeira")) { $("nome").focus(); $("criar").scrollIntoView({ behavior: "smooth", block: "center" }); }
+});
+
+$("criar").onsubmit = async e => {
+  e.preventDefault();
+  const btn = $("btnCriar"), rot = btn.querySelector("span");
+  $("erroCriar").textContent = "";
+  btn.disabled = true; rot.textContent = "Criando…";
+  try {
+    const r = await fetch("salas", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome: $("nome").value, max: maxEscolhido, privada: $("privada").checked }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Não foi possível criar a sala.");
+    rot.textContent = `Entrando na sala ${d.codigo}…`;
+    irPara(d.codigo);
+  } catch (err) {
+    $("erroCriar").innerHTML = ic("circle-alert", 16) + esc(err.message || "Sem conexão com o servidor.");
+    btn.disabled = false; rot.textContent = "Criar e entrar";
+  }
+};
+
+// Campo de código com 4 caixas.
+const campo = $("codigo"), caixas = $("caixas");
+function desenharCaixas() {
+  const v = campo.value;
+  [...caixas.querySelectorAll("span")].forEach((s, k) => {
+    s.textContent = v[k] || ""; s.classList.toggle("cheia", !!v[k]); s.classList.toggle("atual", k === Math.min(v.length, 3));
+  });
+}
+campo.addEventListener("input", () => {
+  campo.value = campo.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  $("erroCodigo").textContent = "";
+  desenharCaixas();
+});
+campo.addEventListener("focus", () => { caixas.classList.add("foco"); const n = campo.value.length; campo.setSelectionRange(n, n); });
+campo.addEventListener("blur", () => caixas.classList.remove("foco"));
+function erroCodigo(msg) {
+  $("erroCodigo").innerHTML = ic("circle-alert", 16) + esc(msg);
+  caixas.classList.remove("treme"); void caixas.offsetWidth; caixas.classList.add("treme");
+}
+$("porCodigo").onsubmit = async e => {
+  e.preventDefault();
+  const c = campo.value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(c)) return erroCodigo("O código tem 4 letras.");
+  // Confere se a sala existe antes de sair da página (sem travar se o servidor demorar).
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const r = await fetch(`s/${c}/`, { cache: "no-store", signal: ctl.signal });
+    if (r.status === 404) { clearTimeout(t); return erroCodigo(`A sala ${c} não existe (ou já fechou).`); }
+  } catch {}
+  clearTimeout(t);
+  irPara(c);
+};
+desenharCaixas();
+
+atualizar();
+setInterval(atualizar, 2000);
+</script>
+</body>
+</html>

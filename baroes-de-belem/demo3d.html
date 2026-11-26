@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Barões 3D: demonstração</title>
+<link rel="stylesheet" href="/ui/ui.css">
+<link rel="stylesheet" href="fontes/fontes.css">
+<style>
+  :root { --ui-acento: #e0a93b; --ui-acento-texto: #2a1a05; --ui-fundo: #07140f; --ui-painel: #0f241b; --ui-painel-2: #163326; --ui-painel-3: #1d4030; --ui-linha: #24503b; --ui-linha-forte: #31684d; }
+  html, body { height: 100%; overflow: hidden; }
+  #palco { position: fixed; inset: 0; }
+  #painel { position: fixed; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+  #painel > * { pointer-events: auto; }
+  #painel .ui-select { width: auto; min-height: 34px; }
+  #info { position: fixed; left: 8px; bottom: 8px; padding: 8px 12px; max-width: calc(100% - 32px); font-size: .85rem; }
+  #retratos { position: fixed; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: flex-end; padding: 8px; }
+  #retratos img { width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2c5a44, #0b1f17); }
+  #vit { width: 160px; height: 160px; }
+  body.limpo #painel, body.limpo #info, body.limpo #retratos { display: none; }
+</style>
+</head>
+<body class="ui">
+<div id="palco"></div>
+<div id="painel">
+  <select id="jog" class="ui-select" aria-label="Peça"></select>
+  <button class="ui-btn ui-btn--p" data-a="dados"><i data-icone="dices"></i>Rolar e andar</button>
+  <button class="ui-btn ui-btn--p" data-a="soDados">Só dados</button>
+  <button class="ui-btn ui-btn--p" data-a="voltar">Voltar 3</button>
+  <button class="ui-btn ui-btn--p" data-a="preso">Ir preso</button>
+  <button class="ui-btn ui-btn--p" data-a="soltar">Sair da cela</button>
+  <button class="ui-btn ui-btn--p" data-a="mare">Carta Maré</button>
+  <button class="ui-btn ui-btn--p" data-a="arraial">Carta Arraial</button>
+  <button class="ui-btn ui-btn--p" data-a="comprar">Comprar</button>
+  <button class="ui-btn ui-btn--p" data-a="casa">+ Casa</button>
+  <button class="ui-btn ui-btn--p" data-a="vender">− Casa</button>
+  <button class="ui-btn ui-btn--p" data-a="hip">Hipotecar</button>
+  <button class="ui-btn ui-btn--p" data-a="destacar">Destacar</button>
+  <button class="ui-btn ui-btn--p" data-a="focar">Focar</button>
+  <button class="ui-btn ui-btn--p" data-a="geral">Visão geral</button>
+</div>
+<div id="retratos" class="ui-painel" hidden><div id="vit"></div></div>
+<div id="info" class="ui-painel">Clique numa casa para selecioná-la. Arraste para girar, roda/pinça para aproximar, duplo clique reinicia a câmera.</div>
+<script src="/ui/icones.js"></script>
+<script src="icones-extra.js"></script>
+<script src="/ui/ui.js"></script>
+<script src="tabuleiro.js"></script>
+<script src="render3d.js"></script>
+<script>
+"use strict";
+const { ESPACOS, PEOES, COMPRAVEL, PRISAO } = TABULEIRO;
+const hash = location.hash.slice(1);
+if (/limpo/.test(hash)) document.body.classList.add("limpo");
+const info = document.getElementById("info");
+const nPecas = /pecas/.test(hash) ? 8 : 6;
+const jogadores = Array.from({ length: nPecas }, (_, k) => ({ id: k + 1, peao: k, cor: PEOES[k].cor, nome: PEOES[k].nome, pos: 0, preso: false }));
+const coresDono = Object.fromEntries(jogadores.map(j => [j.id, j.cor]));
+const props = {};
+ESPACOS.forEach(e => { if (COMPRAVEL(e.tipo)) props[e.i] = { dono: null, casas: 0, hip: false }; });
+let sel = 1, ocupado = false;
+
+const r = Render3D.criar(document.getElementById("palco"), {
+  tabuleiro: TABULEIRO,
+  aoClicarCasa: i => { sel = i; r.destacar(i); info.textContent = `Casa ${i}: ${ESPACOS[i].nome}`; },
+});
+if (!r.ok) info.textContent = "Seu navegador não tem WebGL.";
+r.definirJogadores(jogadores.map(j => ({ id: j.id, peao: j.peao, cor: j.cor })));
+
+const selJ = document.getElementById("jog");
+jogadores.forEach(j => selJ.add(new Option(j.nome, j.id)));
+// miniaturas 3D dos peões e vitrine giratória (#retratos na URL)
+if (/retratos/.test(hash)) {
+  const box = document.getElementById("retratos"); box.hidden = false;
+  const imgs = Render3D.retratos(PEOES.map((p, k) => ({ peao: k, cor: p.cor })), 128) || [];
+  imgs.forEach((src, k) => { const im = new Image(); im.src = src; im.alt = PEOES[k].nome; im.title = PEOES[k].nome; box.appendChild(im); });
+  const v = Render3D.vitrine(document.getElementById("vit"), { peao: 1, cor: PEOES[1].cor });
+  let k = 1; box.addEventListener("click", e => { if (e.target.tagName === "IMG") { k = [...box.querySelectorAll("img")].indexOf(e.target); v.definir(k, PEOES[k].cor); } });
+}
+const atual = () => jogadores.find(j => j.id === +selJ.value);
+const cartas = {
+  mare: ["Vendeu uma rasa de açaí no Ver-o-Peso: receba R$ 50.", "Bateu vontade de tacacá: avance até o Mercado de São Brás. Se passar pela Partida, receba R$ 200.",
+    "Pegou a chuva das três da tarde: volte 3 casas.", "Corre que o barco vai sair! Avance até o transporte mais próximo. Se tiver dono, pague o dobro do aluguel."],
+  arraial: ["É seu aniversário! Cada jogador lhe dá R$ 10 de presente.", "Comeu maniçoba demais: consulta médica, pague R$ 50.",
+    "Herança da tia de Bragança: receba R$ 100.", "Ganhou a rifa da quermesse: receba R$ 100."],
+};
+const imoveis = () => r.atualizarImoveis(props, coresDono);
+
+async function rolarEAndar(j) {
+  const a = 1 + Math.random() * 6 | 0, b = 1 + Math.random() * 6 | 0;
+  await r.rolarDados([a, b]);
+  info.textContent = `${j.nome} tirou ${a} + ${b}`;
+  if (j.preso) { j.preso = false; }
+  const de = j.pos; j.pos = (de + a + b) % 40;
+  r.focar(j.id);
+  await r.andar(j.id, de, a + b, 1);
+  info.textContent = `${j.nome} caiu em ${ESPACOS[j.pos].nome}`;
+}
+async function acao(a) {
+  const j = atual();
+  if (a === "dados") return rolarEAndar(j);
+  if (a === "soDados") return r.rolarDados([1 + Math.random() * 6 | 0, 1 + Math.random() * 6 | 0]);
+  if (a === "voltar") { const de = j.pos; j.pos = (de + 37) % 40; return r.andar(j.id, de, 3, -1); }
+  if (a === "preso") { j.pos = PRISAO; j.preso = true; return r.pular(j.id, PRISAO, { preso: true }); }
+  if (a === "soltar") { j.preso = false; r.posicionar(j.id, j.pos, { preso: false }); return; }
+  if (a === "mare" || a === "arraial") { const l = cartas[a]; return r.mostrarCarta(a, l[Math.random() * l.length | 0]); }
+  const p = props[sel];
+  if (a === "comprar") { if (p) { p.dono = j.id; p.hip = false; imoveis(); } return; }
+  if (a === "casa") { if (p && ESPACOS[sel].tipo === "rua") { if (p.dono == null) p.dono = j.id; p.casas = Math.min(5, p.casas + 1); p.hip = false; imoveis(); } return; }
+  if (a === "vender") { if (p) { p.casas = Math.max(0, p.casas - 1); imoveis(); } return; }
+  if (a === "hip") { if (p && p.dono != null) { p.hip = !p.hip; if (p.hip) p.casas = 0; imoveis(); } return; }
+  if (a === "destacar") return r.destacar(sel);
+  if (a === "focar") return r.focar(j.id);
+  if (a === "geral") { r.destacar(null); return r.focar(null); }
+}
+document.getElementById("painel").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b || ocupado) return;
+  ocupado = true; const t0 = performance.now();
+  try { await acao(b.dataset.a); } finally { ocupado = false; console.log("ação", b.dataset.a, Math.round(performance.now() - t0) + " ms"); }
+});
+
+// posições iniciais variadas
+function cenario() {
+  const pos = [[0, false], [0, false], [PRISAO, true], [PRISAO, false], [24, false], [39, false], [16, false], [5, false]];
+  jogadores.forEach((j, k) => { j.pos = pos[k][0]; j.preso = pos[k][1]; r.posicionar(j.id, j.pos, { preso: j.preso }); });
+  const dono = (c, id, casas = 0, hip = false) => Object.assign(props[c], { dono: id, casas, hip });
+  dono(1, 1, 2); dono(3, 1, 3); dono(6, 2, 1); dono(8, 2, 4); dono(9, 2, 5); dono(11, 3, 0, true); dono(5, 4); dono(15, 4);
+  dono(21, 5, 5); dono(23, 5, 4); dono(24, 5, 4); dono(37, 6, 5); dono(39, 6, 5); dono(12, 3, 0, true); dono(26, 1); dono(28, 3);
+  imoveis();
+}
+
+const espera = ms => new Promise(res => setTimeout(res, ms));
+(async () => {
+  if (/teste/.test(hash)) {
+    cenario();
+    const t0 = performance.now();
+    await r.rolarDados([3, 4]); console.log("dados", Math.round(performance.now() - t0));
+    let t = performance.now();
+    await r.andar(1, 0, 7, 1); jogadores[0].pos = 7; console.log("andar", Math.round(performance.now() - t));
+    t = performance.now();
+    await r.pular(2, PRISAO, { preso: true }); console.log("pular", Math.round(performance.now() - t));
+    props[16].dono = 6; props[16].casas = 2; imoveis();
+    r.destacar(18);
+    t = performance.now();
+    await r.mostrarCarta("arraial", cartas.arraial[0], { ms: 1200 }); console.log("carta", Math.round(performance.now() - t));
+    const deck = /arraial/.test(hash) ? "arraial" : "mare";
+    if (!/semcarta/.test(hash)) r.mostrarCarta(deck, deck === "mare" ? "Bateu vontade de tacacá: avance até o Mercado de São Brás. Se passar pela Partida, receba R$ 200." : cartas.arraial[2], { ms: 600000 });
+    if (/foco(\d)/.test(hash)) r.focar(+hash.match(/foco(\d)/)[1]);
+    console.log("TESTE-OK");
+  } else if (/pecas/.test(hash)) {
+    jogadores.forEach((j, k) => { j.pos = [1, 2, 3, 4, 6, 7, 8, 9][k]; r.posicionar(j.id, j.pos); });
+    if (/foco(\d)/.test(hash)) r.focar(+hash.match(/foco(\d)/)[1]);
+    console.log("PECAS-OK");
+  } else cenario();
+})();
+{ const c = {}; for (const k of ["yaw", "pitch", "zoom"]) { const m = hash.match(new RegExp(k + "(-?[\\d.]+)")); if (m) c[k] = +m[1]; } if (Object.keys(c).length) r.camera(c); }
+window.addEventListener("error", e => { info.textContent = "ERRO: " + e.message; });
+</script>
+</body>
+</html>

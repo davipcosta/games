@@ -3,105 +3,383 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0c0e">
 <title>Ofensiva</title>
+<link rel="stylesheet" href="/ui/ui.css">
 <style>
+  /* ---------- Identidade: areia e âmbar sobre grafite ---------- */
   :root {
-    --bg: #07080b; --panel: #151922; --panel-2: #1c2230; --line: #2b3242;
-    --text: #e9edf5; --muted: #8d97ab; --accent: #e8a23a; --ok: #3ccf91; --r: #e0903a; --t: #4a9cff; --bad: #ff5a4a;
-    --hud: rgba(255, 214, 120, .95);
+    --ui-acento: #d9a54a; --ui-acento-2: #f0d39c; --ui-acento-texto: #1b1408;
+    --ui-fundo: #0b0c0e; --ui-painel: #141619; --ui-painel-2: #1b1e22; --ui-painel-3: #262a30;
+    --ui-linha: #2b2f36; --ui-linha-forte: #3d424b; --ui-texto: #eee8dc; --ui-suave: #a29b8e;
+    --ui-ok: #8fc46f; --ui-alerta: #e8b04a; --ui-perigo: #e8573f; --ui-info: #5ea0ee;
+    --ui-raio: 12px; --ui-raio-p: 8px;
+    --ui-vidro: color-mix(in srgb, #111316 76%, transparent);
+    --r: #e3753c; --t: #4f9cf0; --f: #d9cfbd;
+    --hud: #f3ead8; --hud-fundo: rgb(10 11 13 / .58); --hud-borda: rgb(255 240 215 / .12);
+    --of-logo-fundo: var(--ui-fundo);
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body.ui { background: var(--ui-fundo); user-select: none; -webkit-user-select: none; }
+  input, textarea { user-select: text; -webkit-user-select: text; }
+  #gl, #hud2 { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #hud2 { pointer-events: none; z-index: 2; }
   .hidden { display: none !important; }
-  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    padding: 16px; overflow: auto; background: rgba(4, 5, 8, .62); z-index: 20; }
-  .panel { background: rgba(21, 25, 34, .96); border: 1px solid var(--line); border-radius: 16px;
-    padding: 22px 24px; width: min(900px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  .panel.small { width: min(460px, 100%); text-align: center; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  h1 { margin: 0; font-size: clamp(1.8rem, 4.5vw, 2.6rem); font-weight: 900; line-height: 1; letter-spacing: .02em; }
-  h1 span { color: var(--accent); }
-  h1 small { font-size: .42em; color: var(--ok); vertical-align: middle; margin-left: 6px; letter-spacing: .08em; }
-  h2 { margin: 18px 0 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-  a.back { color: var(--muted); text-decoration: none; font-weight: 600; font-size: .9rem; white-space: nowrap; }
-  a.back:hover { color: var(--text); }
-  input, select { width: 100%; padding: 8px 10px; border-radius: 8px; background: #0f131b; color: var(--text);
-    border: 1px solid var(--line); font: inherit; font-size: .95rem; }
-  input[type=range] { padding: 0; }
-  select:disabled { opacity: .7; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .row > label { flex: 1; min-width: 130px; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
-  .actions { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
-  .msg { color: #ff8b78; font-size: .9rem; margin-right: auto; }
-  .wait { color: var(--muted); margin-right: auto; font-size: .95rem; }
-  button { font: inherit; font-weight: 800; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--panel-2); color: var(--text); padding: 10px 18px; cursor: pointer; }
-  button:hover { border-color: var(--muted); }
-  button.go { background: var(--accent); border-color: var(--accent); color: #1a1206; font-size: 1.05rem; padding: 11px 26px; }
-  button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  @media (max-width: 640px) { .modes { grid-template-columns: 1fr; } }
-  .mode { text-align: left; padding: 12px 14px; border-radius: 12px; font-weight: 600; }
-  .mode b { display: block; font-size: 1.05rem; margin-bottom: 4px; }
-  .mode span { color: var(--muted); font-size: .82rem; line-height: 1.35; }
-  .mode:disabled { cursor: default; }
-  .plist { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pl { background: var(--panel-2); border: 1px solid var(--line); border-left: 5px solid var(--c, var(--muted)); border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: .92rem; }
-  .pl small { color: var(--muted); font-weight: 600; margin-left: 6px; }
-  .teams { display: flex; gap: 8px; flex-wrap: wrap; }
-  .invite { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .9rem; color: var(--muted); }
-  .invite b { color: var(--ok); font-family: ui-monospace, monospace; user-select: all; -webkit-user-select: all; }
-  .tip { color: var(--muted); font-size: .85rem; margin: 10px 0 0; line-height: 1.7; }
-  kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 5px; border-radius: 5px;
-    background: #0f131b; border: 1px solid var(--line); border-bottom-width: 2px; font: 600 .78rem ui-monospace, monospace; }
-  .board { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .92rem; }
-  .board td, .board th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-  .board th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
-  .board td.n, .board th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  .board tr.me td { background: rgba(255,255,255,.06); }
-  .board tr.dead td { opacity: .5; }
-  .big { font-size: 1.8rem; font-weight: 900; margin: 4px 0 2px; }
-  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .of-h { font-family: var(--ui-fonte-titulo); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; line-height: 1; margin: 0; }
+  .of-h--g { font-size: clamp(1.9rem, 5vw, 2.8rem); }
+  .of-h--m { font-size: 1.35rem; }
+  .of-rot { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-suave); }
+  .of-rot .ui-ic { color: var(--ui-acento); }
+  .of-rot small { margin-left: auto; letter-spacing: .02em; text-transform: none; font-weight: 600; font-size: .78rem; display: inline-flex; align-items: center; gap: 5px; }
+  .of-arma { display: inline-block; flex: none; vertical-align: middle; }
+  .of-emb { display: inline-block; flex: none; vertical-align: middle; }
+  .of-dica { color: var(--ui-suave); font-size: .84rem; margin: 12px 0 0; line-height: 1.55; }
+  .of-dica .ui-kbd { height: 20px; min-width: 20px; font-size: .7rem; }
+  .ui-painel { --ui-vidro: color-mix(in srgb, #111316 78%, transparent); }
+  .ui-btn--pri { letter-spacing: .04em; text-transform: uppercase; }
+
+  /* faixa de "fita" tática nos títulos dos painéis */
+  .of-painel-cab { display: flex; align-items: center; gap: 10px; margin: -2px 0 14px; }
+  .of-painel-cab::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ui-linha-forte), transparent); }
+
+  /* ---------- Lobby sobre o mapa 3D ---------- */
+  #lobby { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  .of-vinheta { position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background:
+      linear-gradient(90deg, rgb(9 10 12 / .86) 0%, rgb(9 10 12 / .55) 38%, rgb(9 10 12 / .05) 58%, rgb(9 10 12 / .1) 70%, rgb(9 10 12 / .72) 100%),
+      linear-gradient(0deg, rgb(9 10 12 / .7), transparent 30%, transparent 80%, rgb(9 10 12 / .55)); }
+  #cenaFade { position: fixed; inset: 0; background: #0b0c0e; pointer-events: none; z-index: 1; opacity: 1; transition: opacity .2s linear; }
+  .of-lobby { position: relative; z-index: 2; min-height: 100%; display: flex; flex-direction: column; max-width: 1320px; margin: 0 auto;
+    padding: max(18px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
+  .of-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .of-marca { display: flex; align-items: center; gap: 12px; color: var(--ui-texto); }
+  .of-marca .of-emb { color: var(--ui-acento); filter: drop-shadow(0 4px 14px rgb(217 165 74 / .35)); }
+  .of-marca b { display: block; font: 800 1.7rem/1 var(--ui-fonte-titulo); letter-spacing: .16em; }
+  .of-marca b span { color: var(--ui-acento); }
+  .of-marca small { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ui-suave); }
+  .of-topo-acoes { display: flex; gap: 8px; align-items: center; }
+  .of-grade { flex: 1; display: grid; grid-template-columns: minmax(0, 580px) minmax(0, 1fr) minmax(0, 372px); gap: 22px; align-items: start; }
+  .of-col-a { grid-column: 1; display: flex; flex-direction: column; gap: 16px; }
+  .of-col-b { grid-column: 3; display: flex; flex-direction: column; gap: 14px; }
+  .of-secao + .of-secao { margin-top: 18px; }
+
+  /* cartões de modo */
+  .of-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .of-modo { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; min-height: 148px;
+    padding: 14px 14px 13px; border-radius: var(--ui-raio); border: 1px solid var(--ui-linha); cursor: pointer; color: var(--ui-texto);
+    background: linear-gradient(160deg, var(--ui-painel-2), color-mix(in srgb, var(--ui-painel) 80%, transparent)); font: inherit;
+    transition: border-color .15s, background .2s, box-shadow .2s; }
+  .of-modo:hover:not(:disabled) { border-color: var(--ui-linha-forte); }
+  .of-modo .of-modo-ic { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; color: var(--ui-acento);
+    background: color-mix(in srgb, var(--ui-acento) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ui-acento) 28%, transparent); }
+  .of-modo b { font: 800 1rem/1.1 var(--ui-fonte-titulo); text-transform: uppercase; letter-spacing: .05em; }
+  .of-modo span.d { font-size: .8rem; color: var(--ui-suave); line-height: 1.35; }
+  .of-modo .of-marca-on { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ui-acento); color: var(--ui-acento-texto); transform: scale(0); transition: transform .2s var(--ui-curva); }
+  .of-modo.on { border-color: var(--ui-acento); background: linear-gradient(160deg, color-mix(in srgb, var(--ui-acento) 20%, var(--ui-painel-2)), var(--ui-painel));
+    box-shadow: 0 0 0 1px var(--ui-acento) inset, 0 14px 36px -18px color-mix(in srgb, var(--ui-acento) 80%, transparent); }
+  .of-modo.on .of-modo-ic { background: var(--ui-acento); color: var(--ui-acento-texto); }
+  .of-modo.on .of-marca-on { transform: scale(1); }
+  .of-modo:disabled { cursor: default; }
+  .of-modo:disabled:not(.on) { opacity: .62; }
+
+  /* mapas */
+  .of-mapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .of-mapa { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--ui-raio); border: 1px solid var(--ui-linha); cursor: pointer;
+    background: var(--ui-painel-2); color: var(--ui-texto); font: 700 .86rem var(--ui-fonte-texto); text-align: left; transition: border-color .15s, box-shadow .2s; }
+  .of-mapa img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 7px; display: block; background: #0d0e10; image-rendering: pixelated; }
+  .of-mapa span { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 2px 2px; }
+  .of-mapa:hover:not(:disabled) { border-color: var(--ui-linha-forte); }
+  .of-mapa.on { border-color: var(--ui-acento); box-shadow: 0 0 0 1px var(--ui-acento) inset; }
+  .of-mapa.on span { color: var(--ui-acento-2); }
+  .of-mapa:disabled { cursor: default; }
+  .of-mapa:disabled:not(.on) { opacity: .6; }
+
+  /* opções */
+  .of-opcoes { display: grid; gap: 10px; }
+  .of-opcao { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--ui-linha) 70%, transparent); }
+  .of-opcao:first-child { border-top: 0; padding-top: 0; }
+  .of-opcao > label, .of-opcao > .of-op-nome { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .9rem; }
+  .of-opcao > .of-op-nome .ui-ic { color: var(--ui-suave); }
+  .ui-segmentos > button:disabled { cursor: default; }
+  .ui-segmentos > button:disabled:not(.on) { opacity: .55; }
+  .ui-segmentos > button:disabled:hover:not(.on) { background: transparent; color: var(--ui-suave); }
+  .of-passo { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ui-fundo); border: 1px solid var(--ui-linha); }
+  .of-passo output { min-width: 64px; text-align: center; font: 800 1rem var(--ui-fonte-texto); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .of-passo output .ui-ic { color: var(--ui-suave); }
+
+  /* coluna direita */
+  .of-mapa-info { padding: 4px 2px 6px; text-shadow: 0 2px 12px rgb(0 0 0 / .6); }
+  .of-mapa-info .of-h { font-size: clamp(2rem, 4vw, 3rem); }
+  .of-mapa-info p { margin: 8px 0 0; color: color-mix(in srgb, var(--ui-texto) 82%, transparent); font-size: .92rem; max-width: 34ch; }
+  .of-ao-vivo { display: inline-flex; align-items: center; gap: 8px; font-size: .7rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--ui-acento-2); margin-bottom: 8px; }
+  .of-ao-vivo .ui-ponto { --p-cor: var(--ui-acento); }
+  .of-lista { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto; }
+  .of-jog { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 10px; background: color-mix(in srgb, var(--ui-painel-2) 85%, transparent); border: 1px solid transparent; }
+  .of-jog.eu { border-color: color-mix(in srgb, var(--ui-acento) 45%, transparent); }
+  .of-jog .ui-avatar { width: 32px; height: 32px; font-size: .85rem; }
+  .of-jog .n { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .of-jog .n small { display: block; font-size: .74rem; font-weight: 600; color: var(--ui-suave); }
+  .of-jog.bots { background: transparent; border: 1px dashed var(--ui-linha-forte); }
+  .of-selo-r { --s-cor: var(--r); } .of-selo-t { --s-cor: var(--t); }
+  .of-times-pref > button[data-p="r"].on { background: var(--r); color: #1b0e06; }
+  .of-times-pref > button[data-p="t"].on { background: var(--t); color: #06101d; }
+  .of-times-pref { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .of-convite { display: flex; flex-direction: column; gap: 6px; }
+  .of-convite-linha { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--ui-fundo); border: 1px solid var(--ui-linha); }
+  .of-convite-linha span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .84rem var(--ui-fonte-mono); color: var(--ui-acento-2); user-select: all; -webkit-user-select: all; }
+  .of-convite-vazio { color: var(--ui-suave); font-size: .86rem; }
+  .of-iniciar { display: flex; flex-direction: column; gap: 8px; }
+  .of-iniciar .ui-btn--g { min-height: 60px; font-size: 1.1rem; }
+  .of-msg { color: #ff9a86; font-size: .88rem; font-weight: 600; min-height: 0; }
+  .of-msg:empty { display: none; }
+  .of-espera { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; border-radius: var(--ui-raio); color: var(--ui-suave); font-weight: 700;
+    border: 1px dashed var(--ui-linha-forte); background: var(--ui-vidro); }
+  .of-espera:empty { display: none; }
+
+  @media (max-width: 1100px) {
+    .of-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); }
+    .of-col-b { grid-column: 2; }
+  }
+  @media (max-width: 820px) {
+    .of-vinheta { background: linear-gradient(180deg, rgb(9 10 12 / .25) 0, rgb(9 10 12 / .55) 260px, rgb(9 10 12 / .9) 520px); }
+    .of-lobby { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .of-grade { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .of-col-a, .of-col-b { display: contents; }
+    .of-mapa-info { order: -2; padding-top: 70px; }
+    .of-col-a > .ui-painel { order: 0; }
+    .of-col-b > .of-iniciar { order: 2; position: sticky; bottom: 0; padding: 10px 0 max(6px, env(safe-area-inset-bottom)); margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+      background: linear-gradient(0deg, rgb(11 12 14 / .96) 60%, transparent); }
+    .of-col-b > .ui-painel { order: 1; }
+    .of-marca b { font-size: 1.35rem; }
+    .of-modos { grid-template-columns: 1fr; gap: 8px; }
+    .of-modo { min-height: 0; flex-direction: row; align-items: center; gap: 12px; padding: 12px; }
+    .of-modo > div { min-width: 0; }
+    .of-modo b { display: block; margin-bottom: 3px; }
+    .of-modo .of-marca-on { top: 50%; margin-top: -11px; }
+    .of-modo span.d { display: block; padding-right: 26px; }
+    .of-mapas { gap: 8px; }
+    .of-mapa { padding: 6px; font-size: .78rem; }
+  }
+  @media (max-width: 420px) {
+    .of-topo .of-txt-salas { display: none; }
+    .of-opcao { gap: 8px; }
+    .of-opcao .ui-segmentos { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  }
+
+  /* ---------- Sobreposições (loja, pausa, fim, times) ---------- */
+  .of-sobre { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto;
+    background: radial-gradient(ellipse at center, rgb(6 7 9 / .35), rgb(6 7 9 / .78)); animation: ui-surge .18s ease-out; }
+  .of-sobre > .ui-painel { animation: ui-sobe .26s var(--ui-curva); max-height: 100%; overflow: auto; margin: auto; }
+
+  /* pausa / ajustes */
+  .of-pausa { width: min(820px, 100%); display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; padding: 22px; }
+  .of-pausa-acoes { display: flex; flex-direction: column; gap: 10px; }
+  .of-pausa-acoes .of-h { font-size: 1.7rem; margin: 4px 0 2px; }
+  .of-pausa-acoes .ui-sub { font-size: .86rem; margin-bottom: 8px; }
+  .of-pausa-acoes .ui-btn { justify-content: flex-start; }
+  .of-pausa-acoes .ui-btn--pri { justify-content: center; }
+  .of-pausa-ajustes { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .of-ajuste { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; }
+  .of-ajuste > span { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .9rem; }
+  .of-ajuste > span .ui-ic { color: var(--ui-suave); }
+  .of-ajuste > b { font: 800 .9rem var(--ui-fonte-mono); color: var(--ui-acento-2); min-width: 52px; text-align: right; }
+  .of-ajuste > input, .of-ajuste > .ui-segmentos { grid-column: 1 / -1; }
+  .of-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; margin: 0;
+    --p: 50%; }
+  .of-range::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--ui-acento) var(--p), var(--ui-painel-3) var(--p)); }
+  .of-range::-moz-range-track { height: 6px; border-radius: 99px; background: var(--ui-painel-3); }
+  .of-range::-moz-range-progress { height: 6px; border-radius: 99px; background: var(--ui-acento); }
+  .of-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--ui-texto); border: 3px solid var(--ui-acento); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+  .of-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ui-texto); border: 3px solid var(--ui-acento); }
+  .of-range:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 4px; border-radius: 4px; }
+  .of-mira-cor > button { gap: 7px; }
+  .of-mira-cor i.c { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px rgb(0 0 0 / .4); }
+  .of-teclas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 0; }
+  .of-teclas div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--ui-linha) 70%, transparent); font-size: .86rem; }
+  .of-teclas dt { color: var(--ui-suave); font-weight: 600; }
+  .of-teclas dd { margin: 0; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .of-teclas .ui-kbd { height: 22px; font-size: .7rem; }
+  @media (max-width: 700px) {
+    .of-pausa { grid-template-columns: 1fr; padding: 18px; }
+    .of-teclas { grid-template-columns: 1fr; }
+  }
+
+  /* times */
+  .of-times { width: min(560px, 100%); text-align: center; padding: 24px; }
+  .of-times-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 8px; }
+  .of-time { --c: var(--r); position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 12px 16px; border-radius: var(--ui-raio); cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--c) 45%, var(--ui-linha)); color: var(--ui-texto); font: inherit;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, var(--ui-painel-2)), var(--ui-painel)); transition: box-shadow .2s, border-color .2s; }
+  .of-time.t { --c: var(--t); }
+  .of-time .of-emb { color: var(--c); }
+  .of-time b { font: 800 1.2rem var(--ui-fonte-titulo); text-transform: uppercase; letter-spacing: .06em; }
+  .of-time span { color: var(--ui-suave); font-size: .84rem; }
+  .of-time .ui-kbd { position: absolute; top: 10px; left: 10px; }
+  .of-time:hover, .of-time:focus-visible { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset, 0 16px 40px -20px var(--c); }
+
+  /* loja */
+  .of-loja { width: min(1040px, 100%); padding: 20px 22px; }
+  .of-loja-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .of-loja-topo > div:first-child { flex: 1; }
+  .of-dinheiro { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; font: 800 1.25rem var(--ui-fonte-texto); font-variant-numeric: tabular-nums;
+    color: var(--ui-ok); background: color-mix(in srgb, var(--ui-ok) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ui-ok) 30%, transparent); }
+  .of-loja-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; }
+  .of-loja-lista { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .of-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .of-cat > h3 { grid-column: 1 / -1; margin: 0; font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-suave); }
+  .of-item { position: relative; display: grid; grid-template-rows: 46px auto; gap: 6px; padding: 10px 10px 9px; border-radius: 10px; cursor: pointer; text-align: left;
+    background: var(--ui-painel-2); border: 1px solid var(--ui-linha); color: var(--ui-texto); font: inherit; transition: border-color .15s, background .15s, transform .12s; }
+  .of-item .sil { display: flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--ui-texto) 86%, transparent); }
+  .of-item .sil svg { max-width: 100%; max-height: 42px; width: auto; height: auto; }
+  .of-item .lin { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .of-item .nm { font-weight: 700; font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .of-item .pr { font: 800 .84rem var(--ui-fonte-texto); color: var(--ui-ok); font-variant-numeric: tabular-nums; }
+  .of-item .ui-kbd { position: absolute; top: 7px; left: 7px; height: 20px; min-width: 20px; font-size: .68rem; }
+  .of-item .tem { position: absolute; top: 7px; right: 7px; color: var(--ui-ok); display: none; }
+  .of-item.have { border-color: color-mix(in srgb, var(--ui-ok) 55%, transparent); }
+  .of-item.have .tem { display: block; }
+  .of-item:hover:not(:disabled), .of-item.foco { border-color: var(--ui-acento); background: color-mix(in srgb, var(--ui-acento) 9%, var(--ui-painel-2)); }
+  .of-item:active:not(:disabled) { transform: translateY(1px); }
+  .of-item:disabled { cursor: not-allowed; }
+  .of-item:disabled .sil, .of-item:disabled .nm { opacity: .42; }
+  .of-item:disabled .pr { color: var(--ui-perigo); opacity: .8; }
+  .of-item.have:disabled .pr { color: var(--ui-ok); }
+  .of-vitrine { position: relative; display: flex; flex-direction: column; border-radius: var(--ui-raio); overflow: hidden; border: 1px solid var(--ui-linha);
+    background: radial-gradient(ellipse 80% 60% at 50% 42%, #2a2620, #131416 70%); min-height: 360px; }
+  .of-vitrine::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgb(255 240 215 / .035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 240 215 / .035) 1px, transparent 1px); background-size: 22px 22px; }
+  .of-vitrine canvas { position: relative; width: 100%; height: 190px; display: block; cursor: grab; touch-action: none; }
+  .of-vitrine .sombra { position: absolute; left: 20%; right: 20%; top: 172px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, rgb(0 0 0 / .55), transparent 70%); }
+  .of-vit-info { position: relative; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .of-vit-info .tipo { font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-acento); }
+  .of-vit-info h3 { margin: 2px 0 0; font: 800 1.35rem var(--ui-fonte-titulo); text-transform: uppercase; letter-spacing: .04em; }
+  .of-vit-info p { margin: 0; color: var(--ui-suave); font-size: .86rem; }
+  .of-barras { display: grid; gap: 7px; }
+  .of-barra { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; font-size: .78rem; font-weight: 700; color: var(--ui-suave); }
+  .of-barra i { height: 6px; border-radius: 99px; background: var(--ui-painel-3); position: relative; overflow: hidden; }
+  .of-barra i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: linear-gradient(90deg, var(--ui-acento), var(--ui-acento-2)); transition: width .3s var(--ui-curva); }
+  .of-vit-rodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--ui-linha); font-size: .84rem; color: var(--ui-suave); }
+  .of-vit-rodape b { color: var(--ui-texto); font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) {
+    .of-loja { padding: 14px; }
+    .of-loja-corpo { grid-template-columns: 1fr; }
+    .of-vitrine { order: -1; min-height: 0; flex-direction: row; align-items: center; }
+    .of-vitrine canvas { width: 44%; height: 120px; flex: none; }
+    .of-vitrine .sombra { display: none; }
+    .of-vit-info { padding: 10px 12px 10px 0; gap: 6px; }
+    .of-vit-info .of-barras, .of-vit-info .of-vit-rodape, .of-vit-info p { display: none; }
+    .of-cat { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+  }
+
+  /* fim de partida */
+  .of-fim { width: min(680px, 100%); padding: 24px; }
+  .of-fim-topo { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .of-fim-topo .ui-selo { font-size: .8rem; padding: 5px 12px; letter-spacing: .14em; text-transform: uppercase; }
+  .of-fim-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .of-trofeu { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: var(--ui-acento-texto);
+    background: linear-gradient(160deg, var(--ui-acento-2), var(--ui-acento)); box-shadow: 0 16px 40px -14px var(--ui-acento); }
+  .of-trofeu.perdeu { background: linear-gradient(160deg, var(--ui-painel-3), var(--ui-painel-2)); color: var(--ui-suave); box-shadow: none; }
+
+  /* tabelas (placar e fim) */
+  .of-tabela { width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: .9rem; }
+  .of-tabela th { color: var(--ui-suave); font-size: .66rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 800; text-align: left; padding: 4px 8px; }
+  .of-tabela td { padding: 6px 8px; background: color-mix(in srgb, var(--ui-painel-2) 80%, transparent); }
+  .of-tabela td:first-child { border-radius: 8px 0 0 8px; }
+  .of-tabela td:last-child { border-radius: 0 8px 8px 0; }
+  .of-tabela .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .of-tabela .pos { width: 34px; text-align: center; color: var(--ui-suave); font-weight: 800; }
+  .of-tabela tr.eu td { background: color-mix(in srgb, var(--ui-acento) 16%, var(--ui-painel-2)); }
+  .of-tabela tr.morto td { opacity: .5; }
+  .of-tabela tr.lider .pos { color: var(--ui-acento); }
+  .of-quem { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .of-quem .ui-avatar { width: 26px; height: 26px; font-size: .72rem; }
+  .of-quem b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .of-quem .ui-ic, .of-quem .of-arma { color: var(--ui-suave); }
+  .of-tag { font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ui-suave); border: 1px solid var(--ui-linha-forte); border-radius: 5px; padding: 1px 5px; }
+
+  /* placar (Tab) */
+  #board { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 15; width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 18px 20px; }
+  .of-placar-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .of-placar-cab .ui-sobretitulo { display: flex; gap: 8px; align-items: center; }
+  .of-placar-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .of-placar-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; margin-bottom: 4px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 26%, transparent), transparent); border-left: 3px solid var(--c); }
+  .of-placar-time b { font: 800 1.05rem var(--ui-fonte-titulo); text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 8px; color: var(--c); }
+  .of-placar-time strong { font: 800 1.7rem var(--ui-fonte-titulo); }
+  @media (max-width: 760px) { .of-placar-cols { grid-template-columns: 1fr; } #board { padding: 14px; } }
 
   /* ---------- HUD ---------- */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 3; font-weight: 800; color: var(--hud);
-    text-shadow: 0 1px 2px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
-  .hb { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 1.9rem; display: flex; align-items: center; gap: 6px; }
-  .hb small { font-size: .9rem; opacity: .8; }
-  #hHp { left: 18px; } #hAr { left: 150px; }
-  #hAmmo { right: 20px; text-align: right; flex-direction: column; align-items: flex-end; gap: 0; }
-  #hAmmo .wn { font-size: .85rem; opacity: .85; }
-  #hMoney { position: absolute; right: 20px; bottom: 92px; font-size: 1.5rem; }
-  #hMoney.flash { color: #7dff9a; }
-  #hTop { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
-    background: rgba(0,0,0,.35); border-radius: 10px; padding: 4px 14px; font-size: 1.15rem; }
-  #hTop .sr { color: var(--r); } #hTop .st { color: var(--t); }
-  #hTimer { font-size: 1.5rem; min-width: 70px; text-align: center; color: #fff; }
-  #hTimer.bomb { color: #ff5040; }
-  #feed { position: absolute; top: 12px; right: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: .9rem; text-shadow: none; }
-  #feed div { background: rgba(0,0,0,.5); border-radius: 6px; padding: 3px 9px; color: #fff; font-weight: 700; white-space: nowrap; }
-  #feed div.mine { box-shadow: 0 0 0 2px rgba(255,80,60,.85) inset; }
-  #feed .w { color: #ccc; font-weight: 600; margin: 0 6px; font-size: .8rem; }
-  #center { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-size: clamp(1.4rem, 3.5vw, 2.4rem); font-weight: 900; color: #fff; }
-  #center small { display: block; font-size: .5em; font-weight: 700; opacity: .9; margin-top: 4px; }
-  #hint { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; font-size: 1rem; color: #fff; font-weight: 700; }
-  #prog { position: absolute; top: 60%; left: 50%; width: 260px; transform: translateX(-50%); text-align: center; color: #fff; font-size: .95rem; }
-  #prog .bar { height: 10px; background: rgba(0,0,0,.6); border-radius: 5px; margin-top: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,.3); }
-  #prog .bar div { height: 100%; background: var(--accent); width: 0; }
-  #spec { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.55); border-radius: 10px; padding: 8px 16px; color: #fff; font-size: 1rem; text-align: center; }
-  #spec small { display: block; color: #bbb; font-weight: 600; font-size: .75rem; }
-  #aimname { position: absolute; top: calc(50% + 34px); left: 0; right: 0; text-align: center; font-size: .9rem; }
-  #chatlog { position: absolute; left: 14px; bottom: 140px; width: min(460px, 70vw); display: flex; flex-direction: column; gap: 2px; font-size: .9rem; font-weight: 700; text-shadow: 0 1px 2px #000; }
-  #chatlog div { color: #fff; }
-  #chatin { position: absolute; left: 14px; bottom: 108px; width: min(460px, 80vw); pointer-events: auto; background: rgba(0,0,0,.7); }
-  #inv { position: absolute; right: 18px; top: 40%; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: .85rem; transition: opacity .3s; }
-  #inv div { background: rgba(0,0,0,.45); padding: 3px 10px; border-radius: 6px; color: #ddd; }
-  #inv div.cur { color: var(--hud); box-shadow: 0 0 0 1px var(--hud) inset; }
-  #hGG { position: absolute; left: 18px; bottom: 66px; font-size: 1rem; }
-  #hBomb { position: absolute; left: 18px; bottom: 66px; font-size: 1rem; color: #ffb347; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 3; color: var(--hud); font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px rgb(0 0 0 / .7); font-family: var(--ui-fonte-texto); }
+  .of-placa { background: var(--hud-fundo); border: 1px solid var(--hud-borda); border-radius: 10px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #hTop { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 4px; }
+  #hTop > div { display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+  .of-pl-time { --c: var(--r); min-width: 78px; justify-content: center; }
+  .of-pl-time.t { --c: var(--t); }
+  .of-pl-time .of-emb { color: var(--c); }
+  .of-pl-time b { font: 800 1.5rem/1 var(--ui-fonte-titulo); color: var(--c); }
+  .of-pl-time.r { border-bottom: 2px solid var(--r); } .of-pl-time.t { border-bottom: 2px solid var(--t); }
+  .of-relogio { flex-direction: column; justify-content: center; gap: 0 !important; min-width: 92px; padding: 3px 14px !important; }
+  #hTimer { font: 800 1.45rem/1.05 var(--ui-fonte-texto); color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+  #hTimer.bomb { color: #ff5a40; }
+  #hRound { font-size: .62rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-suave); text-shadow: none; }
+  #hRound:empty { display: none; }
+  #feed { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: .86rem; text-shadow: none; }
+  #feed > div { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 7px; background: rgb(10 11 13 / .62); color: #fff; font-weight: 700; white-space: nowrap; animation: of-entra-dir .25s var(--ui-curva); }
+  #feed > div.mine { box-shadow: 0 0 0 1.5px rgb(232 87 63 / .9) inset; background: rgb(40 12 8 / .6); }
+  #feed .w { display: inline-flex; align-items: center; gap: 4px; color: #d8d2c6; }
+  #feed .w .ui-ic { color: #ff7a5c; }
+  @keyframes of-entra-dir { from { opacity: 0; transform: translateX(14px); } }
+  #center { position: absolute; top: 22%; left: 0; right: 0; display: flex; justify-content: center; text-align: center; padding: 0 16px; }
+  .of-centro { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; animation: of-centro .35s var(--ui-curva); }
+  .of-centro b { font: 800 clamp(1.5rem, 3.6vw, 2.5rem)/1.05 var(--ui-fonte-titulo); text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 14px; }
+  .of-centro b::before, .of-centro b::after { content: ""; width: clamp(20px, 5vw, 56px); height: 2px; background: currentColor; opacity: .55; }
+  .of-centro.p b { font-size: clamp(1rem, 2.2vw, 1.4rem); letter-spacing: .04em; }
+  .of-centro.p b::before, .of-centro.p b::after { display: none; }
+  .of-centro small { font-size: clamp(.85rem, 1.6vw, 1.02rem); font-weight: 700; color: #f2ead9; opacity: .9; }
+  @keyframes of-centro { from { opacity: 0; transform: translateY(-8px) scale(.97); letter-spacing: .2em; } }
+  #hint { position: absolute; bottom: 128px; left: 0; right: 0; display: flex; justify-content: center; }
+  #hint > span { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; font-weight: 700; font-size: .95rem; color: #fff; }
+  #hint .ui-kbd { text-shadow: none; }
+  #prog { position: absolute; top: 60%; left: 50%; width: 280px; transform: translateX(-50%); text-align: center; color: #fff; font-size: .9rem; font-weight: 700; padding: 10px 14px; }
+  #prog .bar { height: 8px; background: rgb(255 255 255 / .12); border-radius: 99px; margin-top: 8px; overflow: hidden; }
+  #prog .bar div { height: 100%; background: linear-gradient(90deg, var(--ui-acento), var(--ui-acento-2)); width: 0; border-radius: inherit; }
+  #spec { position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); padding: 8px 18px; color: #fff; font-size: 1rem; font-weight: 700; text-align: center; white-space: nowrap; }
+  #spec small { display: block; color: var(--ui-suave); font-weight: 600; font-size: .74rem; text-shadow: none; }
+  #aimname { position: absolute; top: calc(50% + 34px); left: 0; right: 0; text-align: center; font-size: .88rem; font-weight: 700; }
+  #chatlog { position: absolute; left: 14px; bottom: 150px; width: min(460px, 70vw); display: flex; flex-direction: column; gap: 3px; font-size: .88rem; font-weight: 600; }
+  #chatlog div { color: #fff; align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: rgb(10 11 13 / .45); }
+  #chatin { position: absolute; left: 14px; bottom: 112px; width: min(460px, 80vw); pointer-events: auto; background: rgb(10 11 13 / .82); min-height: 40px; }
+  #inv { position: absolute; right: 16px; top: 38%; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: .8rem; font-weight: 700; transition: opacity .3s; }
+  #inv > div { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 8px; background: rgb(10 11 13 / .5); color: #c9c2b4; border: 1px solid transparent; }
+  #inv > div .k { font: 800 .7rem var(--ui-fonte-mono); color: var(--ui-suave); }
+  #inv > div.cur { color: var(--hud); border-color: color-mix(in srgb, var(--ui-acento) 70%, transparent); background: rgb(30 24 14 / .62); }
+  #inv > div.cur .of-arma { color: var(--ui-acento-2); }
+  #hGG, #hBomb { position: absolute; left: 18px; bottom: 88px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: .9rem; font-weight: 700; }
+  #hBomb { color: #ffb45c; }
+  #hGG .ui-ic { color: var(--ui-acento); }
+  .of-vida { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+  .of-hb { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 10px; min-width: 112px; position: relative; overflow: hidden; }
+  .of-hb .ic { display: grid; place-items: center; color: var(--ui-acento-2); }
+  .of-hb b { font: 800 1.85rem/1 var(--ui-fonte-texto); }
+  .of-hb .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .08); }
+  .of-hb .barra i { display: block; height: 100%; width: var(--v, 100%); background: var(--ui-acento-2); transition: width .2s; }
+  .of-hb.baixo b, .of-hb.baixo .ic { color: #ff5a46; }
+  .of-hb.baixo .barra i { background: #ff5a46; }
+  .of-hb.baixo { animation: of-pisca 1s infinite; }
+  @keyframes of-pisca { 50% { border-color: rgb(255 90 70 / .6); } }
+  #hMoney { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 100px; display: flex; align-items: center; gap: 8px; padding: 5px 12px; font: 800 1.3rem var(--ui-fonte-texto); color: #a6e08a; transition: color .2s, transform .2s; }
+  #hMoney .ui-ic { color: #a6e08a; }
+  #hMoney.flash { color: #d7ffc2; transform: scale(1.08); }
+  #hAmmo { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; padding: 6px 14px 6px 12px; }
+  #hAmmo .wsil { color: var(--ui-acento-2); display: flex; align-items: center; opacity: .95; }
+  #hAmmo .wtx { display: flex; flex-direction: column; align-items: flex-end; }
+  #hAmmo .wn { font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ui-suave); text-shadow: none; }
+  #hAmmo .am { font: 800 1.85rem/1 var(--ui-fonte-texto); }
+  #hAmmo .am small { font-size: .55em; color: var(--ui-suave); font-weight: 700; margin-left: 3px; }
+  #hAmmo .am:empty { display: none; }
+  #hAmmo.vazio .am b { color: #ff5a46; }
   #scope { position: fixed; inset: 0; z-index: 2; pointer-events: none;
     background: radial-gradient(circle at center, transparent 0, transparent 41vmin, rgba(0,0,0,.95) 41.3vmin, #000 42vmin); }
   #scope::before, #scope::after { content: ""; position: absolute; background: #000; }
@@ -109,174 +387,247 @@
   #scope::after { top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-1px); }
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
   #hurtfx { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
-    background: radial-gradient(ellipse at center, transparent 55%, rgba(200,0,0,.55) 100%); }
-
-  /* loja */
-  #buy .panel { width: min(820px, 100%); }
-  .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
-  .shop h3 { grid-column: 1 / -1; margin: 10px 0 0; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
-  .shop button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; }
-  .shop button .k { color: var(--muted); font-family: ui-monospace, monospace; font-size: .8rem; }
-  .shop button .p { color: var(--ok); font-weight: 800; }
-  .shop button:disabled { opacity: .4; cursor: default; }
-  .shop button.have { border-color: var(--ok); }
-  #buyMoney { color: var(--ok); }
-
-  #board { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 15; width: min(820px, 96vw); max-height: 90vh; overflow: auto;
-    background: rgba(10,12,18,.9); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
-  #board .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 700px) { #board .cols { grid-template-columns: 1fr; } }
-  #board h3 { margin: 4px 0; display: flex; justify-content: space-between; }
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(200,20,0,.55) 100%); }
 
   /* toque */
   #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
-  #touch .btn { position: absolute; pointer-events: auto; width: 62px; height: 62px; border-radius: 50%; padding: 0; font-size: .75rem; font-weight: 800;
-    background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.3); color: #fff; touch-action: none; display: flex; align-items: center; justify-content: center; }
-  #touch .btn.on { background: rgba(232,162,58,.6); border-color: var(--accent); }
-  body.touch #hAmmo { right: auto; left: 50%; transform: translateX(-50%); bottom: 6px; align-items: center; font-size: 1.5rem; }
-  body.touch #hMoney { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 54px; font-size: 1.1rem; }
-  body.touch .hb { font-size: 1.4rem; } body.touch #hAr { left: 110px; }
-  body.touch #hint { bottom: 70px; } body.touch #feed { font-size: .75rem; }
-  #stick { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); display: none; }
-  #stick div { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.3); }
+  #touch .btn { position: absolute; pointer-events: auto; width: 62px; height: 62px; border-radius: 50%; padding: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 800 .56rem var(--ui-fonte-texto); letter-spacing: .06em; text-transform: uppercase;
+    background: rgb(12 13 15 / .38); border: 1.5px solid rgb(255 240 215 / .3); color: #f3ead8; touch-action: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  #touch .btn.on { background: color-mix(in srgb, var(--ui-acento) 60%, transparent); border-color: var(--ui-acento); color: var(--ui-acento-texto); }
+  #touch .btn.fire { border-color: rgb(232 87 63 / .7); }
+  #touch .btn.mini { width: 48px; height: 48px; border-radius: 14px; }
+  body.touch #hAmmo { right: auto; left: 50%; transform: translateX(-50%); bottom: max(6px, env(safe-area-inset-bottom)); padding: 4px 12px; }
+  body.touch #hAmmo .am, body.touch .of-hb b { font-size: 1.35rem; }
+  body.touch #hAmmo .wsil svg { height: 16px; width: auto; }
+  body.touch #hMoney { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 58px; font-size: 1rem; }
+  body.touch .of-vida { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); bottom: 54px; }
+  body.touch .of-hb { min-width: 0; padding: 4px 10px 4px 8px; }
+  body.touch #hint { bottom: 104px; } body.touch #feed { font-size: .72rem; }
+  body.touch #hGG, body.touch #hBomb { left: 50%; transform: translateX(-50%); bottom: 100px; white-space: nowrap; }
+  #stick { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid rgb(255 240 215 / .3); background: rgb(12 13 15 / .25); display: none; }
+  #stick div { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgb(243 234 216 / .35); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .of-centro, #feed > div, .of-sobre, .of-sobre > .ui-painel { animation: none; }
+  }
 </style>
 </head>
-<body>
+<body class="ui">
 <canvas id="gl"></canvas>
 <canvas id="hud2"></canvas>
+<div id="cenaFade"></div>
 <div id="scope" class="hidden"></div>
 <div id="hurtfx"></div>
 <div id="flash"></div>
 
 <div id="hud" class="hidden">
-  <div id="hTop"><span class="sr" id="hScR"></span><span id="hTimer">0:00</span><span class="st" id="hScT"></span></div>
+  <div id="hTop">
+    <div class="of-placa of-pl-time r" id="hScR"></div>
+    <div class="of-placa of-relogio"><span id="hTimer">0:00</span><small id="hRound"></small></div>
+    <div class="of-placa of-pl-time t" id="hScT"></div>
+  </div>
   <div id="feed"></div>
   <div id="center"></div>
   <div id="hint"></div>
-  <div id="prog" class="hidden"><span id="progTxt"></span><div class="bar"><div id="progBar"></div></div></div>
-  <div id="spec" class="hidden"></div>
+  <div id="prog" class="of-placa hidden"><span id="progTxt"></span><div class="bar"><div id="progBar"></div></div></div>
+  <div id="spec" class="of-placa hidden"></div>
   <div id="aimname"></div>
   <div id="chatlog"></div>
-  <input id="chatin" class="hidden" maxlength="120" autocomplete="off">
+  <input id="chatin" class="ui-input hidden" maxlength="120" autocomplete="off">
   <div id="inv"></div>
-  <div id="hGG" class="hidden"></div>
-  <div id="hBomb" class="hidden">💣 Você está com a bomba</div>
-  <div class="hb" id="hHp"><small>✚</small><span>100</span></div>
-  <div class="hb" id="hAr"><small>⛨</small><span>0</span></div>
-  <div id="hMoney">$ 800</div>
-  <div class="hb" id="hAmmo"><span class="wn"></span><span class="am"></span></div>
+  <div id="hGG" class="of-placa hidden"></div>
+  <div id="hBomb" class="of-placa hidden"></div>
+  <div class="of-vida">
+    <div class="of-placa of-hb" id="hHp"><span class="ic"><i data-icone="heart-pulse" data-tamanho="22"></i></span><b>100</b><span class="barra"><i></i></span></div>
+    <div class="of-placa of-hb" id="hAr"><span class="ic" id="hArIc"></span><b>0</b><span class="barra"><i></i></span></div>
+  </div>
+  <div id="hMoney" class="of-placa"><i data-icone="banknote" data-tamanho="20"></i><span>$ 800</span></div>
+  <div class="of-placa" id="hAmmo"><span class="wsil"></span><span class="wtx"><span class="wn"></span><span class="am"></span></span></div>
 </div>
 
-<div class="overlay hidden" id="buy">
-  <div class="panel">
-    <div class="top"><h1 style="font-size:1.6rem">Loja</h1><div class="big" id="buyMoney" style="font-size:1.4rem"></div></div>
-    <div class="shop" id="shop"></div>
-    <p class="tip" id="buyTip">Clique ou use as teclas indicadas. <kbd>B</kbd> ou <kbd>Esc</kbd> fecha.</p>
+<div class="of-sobre hidden" id="buy">
+  <div class="ui-painel of-loja" role="dialog" aria-label="Loja">
+    <header class="of-loja-topo">
+      <div><div class="ui-sobretitulo">Arsenal</div><h2 class="of-h of-h--m" style="margin-top:4px">Loja</h2></div>
+      <div class="of-dinheiro" id="buyMoney"></div>
+      <button class="ui-btn ui-btn--icone ui-btn--fantasma" id="buyX" aria-label="Fechar loja" title="Fechar"><i data-icone="x"></i></button>
+    </header>
+    <div class="of-loja-corpo">
+      <div class="of-loja-lista" id="shop"></div>
+      <aside class="of-vitrine" id="vitrineBox"><span class="sombra"></span><canvas id="vitrine" aria-hidden="true"></canvas><div class="of-vit-info" id="vitInfo"></div></aside>
+    </div>
+    <p class="of-dica" id="buyTip"></p>
   </div>
 </div>
 
-<div id="board" class="hidden"></div>
+<div id="board" class="ui-painel hidden"></div>
 
-<div class="overlay hidden" id="teamsel">
-  <div class="panel small">
-    <div class="big">Escolha seu time</div>
-    <div class="stack">
-      <button id="tsR" style="border-color:var(--r)">Rebeldes <small style="color:var(--muted)">— plantam a bomba</small></button>
-      <button id="tsT" style="border-color:var(--t)">Tática <small style="color:var(--muted)">— protegem e desarmam</small></button>
-      <button id="tsX">Cancelar</button>
+<div class="of-sobre hidden" id="teamsel">
+  <div class="ui-painel of-times" role="dialog" aria-label="Escolha seu time">
+    <div class="ui-sobretitulo">Desarmar</div>
+    <h2 class="of-h of-h--m" style="margin-top:6px">Escolha seu time</h2>
+    <div class="of-times-grade">
+      <button class="of-time r" id="tsR"><span class="ui-kbd">1</span><span class="emb" data-emb="r"></span><b>Rebeldes</b><span>Plantam a bomba</span></button>
+      <button class="of-time t" id="tsT"><span class="ui-kbd">2</span><span class="emb" data-emb="t"></span><b>Tática</b><span>Protegem e desarmam</span></button>
     </div>
-    <p class="tip">Trocar de time no meio da rodada conta como morte; você volta na próxima rodada.</p>
+    <p class="of-dica">Trocar de time no meio da rodada conta como morte; você volta na próxima rodada.</p>
+    <button class="ui-btn ui-btn--fantasma" id="tsX" style="margin-top:10px"><i data-icone="x"></i>Cancelar</button>
   </div>
 </div>
 
-<div class="overlay hidden" id="pause">
-  <div class="panel small">
-    <div class="big" id="pauseTitle">Pausado</div>
-    <p class="tip" id="pauseSub" style="margin-top:0">O jogo continua rolando para os outros.</p>
-    <div class="stack">
-      <button class="go" id="resume">Continuar</button>
-      <label style="text-align:left;color:var(--muted);font-size:.85rem">Sensibilidade do mouse: <b id="sensV"></b><input type="range" id="sens" min="0.3" max="8" step="0.1"></label>
-      <label style="text-align:left;color:var(--muted);font-size:.85rem">Campo de visão: <b id="fovV"></b><input type="range" id="fov" min="60" max="95" step="1"></label>
-      <label style="text-align:left;color:var(--muted);font-size:.85rem">Volume: <b id="volV"></b><input type="range" id="vol" min="0" max="1" step="0.05"></label>
-      <button id="pTeam">Trocar de time</button>
-      <button id="pStop">Encerrar partida (anfitrião)</button>
-      <button id="pLeave">Sair para o Hub</button>
+<div class="of-sobre hidden" id="pause">
+  <div class="ui-painel of-pausa" role="dialog" aria-labelledby="pauseTitle">
+    <div class="of-pausa-acoes">
+      <div class="ui-sobretitulo" id="pauseKicker">Ofensiva</div>
+      <h2 class="of-h" id="pauseTitle">Pausado</h2>
+      <p class="ui-sub" id="pauseSub">O jogo continua rolando para os outros.</p>
+      <button class="ui-btn ui-btn--pri ui-btn--g ui-btn--bloco" id="resume"><i data-icone="play"></i><span>Continuar</span></button>
+      <button class="ui-btn ui-btn--bloco" id="pTeam"><i data-icone="users"></i>Trocar de time</button>
+      <button class="ui-btn ui-btn--bloco ui-btn--contorno" id="pStop"><i data-icone="flag"></i>Encerrar partida</button>
+      <button class="ui-btn ui-btn--bloco ui-btn--fantasma" id="pLeave"><i data-icone="log-out"></i>Sair para as salas</button>
     </div>
-    <p class="tip"><kbd>WASD</kbd> anda · <kbd>Espaço</kbd> pula · <kbd>C</kbd>/<kbd>Ctrl</kbd> agacha · <kbd>Shift</kbd> anda devagar · <kbd>R</kbd> recarrega ·
-      <kbd>1</kbd>–<kbd>5</kbd>/rodinha trocam arma · <kbd>Q</kbd> última arma · <kbd>G</kbd> larga · <kbd>E</kbd> planta/desarma (segure) · <kbd>B</kbd> loja ·
-      <kbd>Tab</kbd> placar · <kbd>M</kbd> time · <kbd>Y</kbd>/<kbd>U</kbd> chat geral/time. Botão direito: mira da sniper / facada forte.</p>
-  </div>
-</div>
-
-<div class="overlay" id="lobby">
-  <div class="panel">
-    <div class="top">
-      <h1>OFEN<span>SIVA</span> <small>ONLINE</small></h1>
-      <a class="back" href="../index.html">← Hub</a>
-    </div>
-    <h2>Seu nome</h2>
-    <input id="name" maxlength="14" placeholder="Como te chamam?" autocomplete="off">
-    <h2>Modo de jogo <span id="hostNote" style="text-transform:none;letter-spacing:0"></span></h2>
-    <div class="modes" id="modes"></div>
-    <div class="row" style="margin-top:12px">
-      <label>Mapa <select id="map"></select></label>
-      <label>Bots <select id="bots"></select></label>
-      <label>Dificuldade <select id="diff"><option value="facil">Fácil</option><option value="medio">Médio</option><option value="dificil">Difícil</option></select></label>
-      <label class="o-defuse">Vitórias para ganhar <select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>16</option></select></label>
-      <label class="o-dm">Abates para vencer <select id="frags"><option>10</option><option>20</option><option>30</option><option>50</option></select></label>
-      <label class="o-dm o-gg">Tempo limite (min) <select id="minutes"><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option></select></label>
-      <label class="o-gg">Abates por arma <select id="ggk"><option>1</option><option>2</option><option>3</option></select></label>
-    </div>
-    <div class="o-defuse">
-      <h2>Seu time</h2>
-      <div class="teams" id="prefs">
-        <button data-p="auto">Automático</button>
-        <button data-p="r" style="color:var(--r)">Rebeldes</button>
-        <button data-p="t" style="color:var(--t)">Tática</button>
+    <div class="of-pausa-ajustes">
+      <div class="ui-abas" role="tablist">
+        <button role="tab" class="on" aria-selected="true" data-aba="ajustes"><i data-icone="sliders-horizontal" data-tamanho="16"></i>Ajustes</button>
+        <button role="tab" aria-selected="false" data-aba="controles"><i data-icone="keyboard" data-tamanho="16"></i>Controles</button>
+      </div>
+      <div data-painel="ajustes" style="display:flex;flex-direction:column;gap:16px">
+        <label class="of-ajuste"><span><i data-icone="mouse" data-tamanho="18"></i>Sensibilidade do mouse</span><b id="sensV"></b><input class="of-range" type="range" id="sens" min="0.3" max="8" step="0.1"></label>
+        <label class="of-ajuste"><span><i data-icone="eye" data-tamanho="18"></i>Campo de visão</span><b id="fovV"></b><input class="of-range" type="range" id="fov" min="60" max="95" step="1"></label>
+        <label class="of-ajuste"><span><i data-icone="volume-2" data-tamanho="18"></i>Volume</span><b id="volV"></b><input class="of-range" type="range" id="vol" min="0" max="1" step="0.05"></label>
+        <div class="of-ajuste"><span><i data-icone="crosshair" data-tamanho="18"></i>Cor da mira</span><b></b>
+          <div class="ui-segmentos of-mira-cor" id="miraCor">
+            <button data-c="verde"><i class="c" style="--c:#50ff78"></i>Verde</button><button data-c="ambar"><i class="c" style="--c:#ffc861"></i>Âmbar</button><button data-c="ciano"><i class="c" style="--c:#5ff2ff"></i>Ciano</button><button data-c="branco"><i class="c" style="--c:#fff"></i>Branco</button>
+          </div></div>
+      </div>
+      <div data-painel="controles" class="hidden">
+        <dl class="of-teclas" id="teclas"></dl>
+        <p class="of-dica">Botão direito: luneta da sniper ou facada forte. Quem entra no meio da partida já cai no jogo. No celular aparecem controles de toque.</p>
       </div>
     </div>
-    <h2>Na sala</h2>
-    <div class="plist" id="plist"></div>
-    <h2>Chame a galera</h2>
-    <div class="invite" id="invite">Conectando…</div>
-    <p class="tip"><b>Controles:</b> <kbd>WASD</kbd> anda · mouse mira · clique atira · <kbd>Espaço</kbd> pula · <kbd>C</kbd>/<kbd>Ctrl</kbd> agacha · <kbd>Shift</kbd> anda em silêncio ·
-      <kbd>R</kbd> recarrega · <kbd>1</kbd>–<kbd>5</kbd> armas · <kbd>B</kbd> loja · <kbd>E</kbd> (segure) planta/desarma · <kbd>G</kbd> larga arma · <kbd>Tab</kbd> placar · <kbd>Esc</kbd> menu.
-      Botão direito: luneta da sniper / facada forte. Quem entra no meio da partida já cai no jogo. No celular aparecem controles de toque.</p>
-    <div class="actions">
-      <span class="msg" id="msg"></span>
-      <span class="wait" id="waitNote"></span>
-      <button class="go" id="start">Começar partida</button>
+  </div>
+</div>
+
+<div id="lobby">
+  <div class="of-vinheta"></div>
+  <div class="of-lobby">
+    <header class="of-topo">
+      <div class="of-marca">
+        <span id="logo"></span>
+        <div><b>OFEN<span>SIVA</span></b><small><span class="ui-selo ui-selo--acento" id="salaCod">Online</span><span>FPS tático em rede</span></small></div>
+      </div>
+      <div class="of-topo-acoes">
+        <button class="ui-btn ui-btn--icone ui-btn--fantasma" id="btnControles" aria-label="Controles" data-dica="Controles"><i data-icone="keyboard"></i></button>
+        <button class="ui-btn ui-btn--icone ui-btn--fantasma" id="btnAjustes" aria-label="Ajustes" data-dica="Ajustes"><i data-icone="settings"></i></button>
+        <a class="ui-btn ui-btn--contorno" href="../../"><i data-icone="arrow-left"></i><span class="of-txt-salas">Salas</span></a>
+      </div>
+    </header>
+
+    <div class="of-grade">
+      <div class="of-col-a">
+        <section class="ui-painel ui-entra" style="--i:1">
+          <div class="of-secao">
+            <label class="of-rot" for="name"><i data-icone="user" data-tamanho="15"></i>Seu nome</label>
+            <span class="ui-input-icone"><i data-icone="crosshair" data-tamanho="18"></i><input class="ui-input" id="name" maxlength="14" placeholder="Como te chamam?" autocomplete="off"></span>
+          </div>
+          <div class="of-secao">
+            <div class="of-rot"><i data-icone="swords" data-tamanho="15"></i>Modo de jogo<small id="hostNote"></small></div>
+            <div class="of-modos" id="modes"></div>
+          </div>
+          <div class="of-secao">
+            <div class="of-rot"><i data-icone="map" data-tamanho="15"></i>Mapa</div>
+            <div class="of-mapas" id="maps"></div>
+          </div>
+          <div class="of-secao">
+            <div class="of-rot"><i data-icone="sliders-horizontal" data-tamanho="15"></i>Regras da partida</div>
+            <div class="of-opcoes">
+              <div class="of-opcao"><span class="of-op-nome"><i data-icone="bot" data-tamanho="18"></i>Bots</span>
+                <div class="of-passo"><button class="ui-btn ui-btn--p ui-btn--icone ui-btn--fantasma" id="botsMenos" aria-label="Menos bots"><i data-icone="minus" data-tamanho="16"></i></button>
+                  <output id="botsN" aria-live="polite">0</output>
+                  <button class="ui-btn ui-btn--p ui-btn--icone ui-btn--fantasma" id="botsMais" aria-label="Mais bots"><i data-icone="plus" data-tamanho="16"></i></button></div></div>
+              <div class="of-opcao"><span class="of-op-nome"><i data-icone="gauge" data-tamanho="18"></i>Dificuldade</span>
+                <div class="ui-segmentos" data-k="diff"><button data-v="facil">Fácil</button><button data-v="medio">Médio</button><button data-v="dificil">Difícil</button></div></div>
+              <div class="of-opcao o-defuse"><span class="of-op-nome"><i data-icone="trophy" data-tamanho="18"></i>Vitórias para ganhar</span>
+                <div class="ui-segmentos" data-k="rounds" data-n="1"><button data-v="3">3</button><button data-v="5">5</button><button data-v="8">8</button><button data-v="10">10</button><button data-v="16">16</button></div></div>
+              <div class="of-opcao o-dm"><span class="of-op-nome"><i data-icone="skull" data-tamanho="18"></i>Abates para vencer</span>
+                <div class="ui-segmentos" data-k="frags" data-n="1"><button data-v="10">10</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button></div></div>
+              <div class="of-opcao o-dm o-gg"><span class="of-op-nome"><i data-icone="timer" data-tamanho="18"></i>Tempo limite</span>
+                <div class="ui-segmentos" data-k="minutes" data-n="1"><button data-v="3">3 min</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
+              <div class="of-opcao o-gg"><span class="of-op-nome"><i data-icone="chevrons-up" data-tamanho="18"></i>Abates por arma</span>
+                <div class="ui-segmentos" data-k="ggk" data-n="1"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="of-col-b">
+        <div class="of-mapa-info ui-entra" style="--i:2">
+          <div class="of-ao-vivo"><span class="ui-ponto ui-ponto--pulsa"></span><span id="mapKick">Mapa</span></div>
+          <h1 class="of-h" id="mapName"></h1>
+          <p id="mapDesc"></p>
+        </div>
+        <section class="ui-painel ui-entra" style="--i:3">
+          <div class="o-defuse" style="margin-bottom:14px">
+            <div class="of-rot"><i data-icone="flag" data-tamanho="15"></i>Seu time</div>
+            <div class="ui-segmentos of-times-pref" id="prefs">
+              <button data-p="auto"><i data-icone="refresh-cw" data-tamanho="15"></i>Auto</button>
+              <button data-p="r"><span data-emb="r" data-t="16"></span>Rebeldes</button>
+              <button data-p="t"><span data-emb="t" data-t="16"></span>Tática</button>
+            </div>
+          </div>
+          <div class="of-rot"><i data-icone="users" data-tamanho="15"></i>Esquadrão<small id="pcount"></small></div>
+          <ul class="of-lista" id="plist"></ul>
+        </section>
+        <section class="ui-painel ui-entra" style="--i:4">
+          <div class="of-rot"><i data-icone="wifi" data-tamanho="15"></i>Chame a galera<small>mesma rede Wi-Fi</small></div>
+          <div class="of-convite" id="invite"><span class="of-convite-vazio">Conectando…</span></div>
+        </section>
+        <div class="of-iniciar ui-entra" style="--i:5">
+          <span class="of-msg" id="msg"></span>
+          <span class="of-espera" id="waitNote"></span>
+          <button class="ui-btn ui-btn--pri ui-btn--g ui-btn--bloco" id="start"><i data-icone="play"></i>Começar partida</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="over">
-  <div class="panel small" style="width:min(560px,100%)">
-    <div style="color:var(--muted);font-weight:700">FIM DE PARTIDA</div>
-    <div class="big" id="overTitle"></div>
-    <table class="board" id="overBoard"></table>
-    <div class="stack" id="overHost">
-      <button class="go" id="again">Revanche</button>
-      <button id="toLobby">Voltar ao lobby</button>
+<div class="of-sobre hidden" id="over">
+  <div class="ui-painel of-fim" role="dialog" aria-labelledby="overTitle">
+    <div class="of-fim-topo">
+      <div class="of-trofeu" id="overIc"></div>
+      <div class="ui-sobretitulo">Fim de partida</div>
+      <h2 class="of-h of-h--g" id="overTitle"></h2>
+      <span class="ui-selo" id="overSelo"></span>
     </div>
-    <p class="tip" id="overWait">Aguardando o anfitrião…</p>
+    <table class="of-tabela" id="overBoard"></table>
+    <div class="of-fim-acoes" id="overHost">
+      <button class="ui-btn ui-btn--pri ui-btn--g" id="again"><i data-icone="rotate-ccw"></i>Revanche</button>
+      <button class="ui-btn ui-btn--g" id="toLobby"><i data-icone="arrow-left"></i>Voltar ao lobby</button>
+    </div>
+    <p class="of-espera" id="overWait" style="margin:16px 0 0"><i data-icone="loader-circle" class="ui-girando"></i>Aguardando o anfitrião…</p>
   </div>
 </div>
 
 <div id="touch" class="hidden">
   <div id="stick"><div></div></div>
-  <button class="btn" data-k="fire" style="right:24px;bottom:120px;width:78px;height:78px">ATIRA</button>
-  <button class="btn" data-k="jump" style="right:120px;bottom:40px">PULA</button>
-  <button class="btn" data-k="crouch" style="right:24px;bottom:30px">AGACHA</button>
-  <button class="btn" data-k="reload" style="right:120px;bottom:120px">R</button>
-  <button class="btn" data-k="alt" style="right:24px;bottom:220px">MIRA</button>
-  <button class="btn" data-k="next" style="right:120px;bottom:200px">ARMA</button>
-  <button class="btn" data-k="use" style="right:210px;bottom:40px">E</button>
-  <button class="btn" data-k="buy" style="left:16px;top:200px;width:52px;height:52px">LOJA</button>
-  <button class="btn" data-k="menu" style="left:16px;top:140px;width:52px;height:52px">☰</button>
-  <button class="btn" data-k="board" style="left:16px;top:260px;width:52px;height:52px">PLACAR</button>
+  <button class="btn fire" data-k="fire" aria-label="Atirar" style="right:24px;bottom:120px;width:80px;height:80px"><i data-icone="crosshair" data-tamanho="30"></i></button>
+  <button class="btn" data-k="jump" aria-label="Pular" style="right:120px;bottom:40px"><i data-icone="arrow-big-up" data-tamanho="22"></i>Pula</button>
+  <button class="btn" data-k="crouch" aria-label="Agachar" style="right:24px;bottom:30px"><i data-icone="arrow-big-down" data-tamanho="22"></i>Agacha</button>
+  <button class="btn" data-k="reload" aria-label="Recarregar" style="right:120px;bottom:120px"><i data-icone="rotate-ccw" data-tamanho="20"></i>Recarga</button>
+  <button class="btn" data-k="alt" aria-label="Mirar" style="right:24px;bottom:222px"><i data-icone="scan" data-tamanho="20"></i>Mira</button>
+  <button class="btn" data-k="next" aria-label="Trocar arma" style="right:120px;bottom:200px"><i data-icone="repeat" data-tamanho="20"></i>Arma</button>
+  <button class="btn" data-k="use" aria-label="Usar: plantar ou desarmar" style="right:210px;bottom:40px"><i data-icone="hand" data-tamanho="20"></i>Usar</button>
+  <button class="btn mini" data-k="menu" aria-label="Menu" style="left:16px;top:140px"><i data-icone="menu" data-tamanho="20"></i></button>
+  <button class="btn mini" data-k="buy" aria-label="Loja" style="left:16px;top:196px"><i data-icone="shopping-cart" data-tamanho="20"></i></button>
+  <button class="btn mini" data-k="board" aria-label="Placar" style="left:16px;top:252px"><i data-icone="list-ordered" data-tamanho="20"></i></button>
 </div>
 
+<script src="/ui/icones.js"></script>
+<script src="icones-extra.js"></script>
+<script src="/ui/ui.js"></script>
+<script src="armas.js"></script>
 <script src="shared.js"></script>
 <script src="render.js"></script>
 <script>
@@ -285,7 +636,7 @@ const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const W = OF.WEAPONS, WL = OF.WEP_LIST, WI = Object.fromEntries(WL.map((k, i) => [k, i]));
 const DEG = Math.PI / 180;
-const settings = Object.assign({ sens: 2.5, vol: 0.6, fov: 74 }, (() => { try { return JSON.parse(store.get("of-set") || "{}"); } catch { return {}; } })());
+const settings = Object.assign({ sens: 2.5, vol: 0.6, fov: 74, mira: "verde" }, (() => { try { return JSON.parse(store.get("of-set") || "{}"); } catch { return {}; } })());
 const saveSettings = () => store.set("of-set", JSON.stringify(settings));
 const isTouch = matchMedia("(pointer: coarse)").matches;
 if (isTouch) document.body.classList.add("touch");
@@ -296,10 +647,23 @@ const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const teamCol = t => (t === "r" ? "var(--r)" : t === "t" ? "var(--t)" : "#e8ecf4");
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const ic = (n, t = 18, cls = "") => Icones.svg(n, { tamanho: t, classe: cls });
+const arma = (w, h = 20) => Armas.svg(w, { altura: h });
+const emb = (t, s = 22) => Armas.emblema(t, s);
+const tecla = k => isTouch ? `<b>${esc(k)}</b>` : `<span class="ui-kbd">${esc(k)}</span>`;
+const AV_CORES = ["#d9a54a", "#8fc46f", "#5ea0ee", "#c98bd9", "#4fc1b8", "#e3753c", "#b8b0a2", "#e8c75a"];
+const corNome = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_CORES[h % AV_CORES.length]; };
+const corTime = (t, nome) => (t === "r" ? "var(--r)" : t === "t" ? "var(--t)" : corNome(nome));
+const avatar = (nome, cor, bot) => `<span class="ui-avatar" style="--a-cor:${cor}">${bot ? ic("bot", 15) : esc((String(nome).trim()[0] || "?").toUpperCase())}</span>`;
+const MIRA = { verde: "rgba(80,255,120,.92)", ambar: "rgba(255,200,97,.95)", ciano: "rgba(95,242,255,.95)", branco: "rgba(255,255,255,.95)" };
+const codigoSala = (location.pathname.match(/\/s\/([A-Za-z0-9]+)\//) || [])[1] || "";
+for (const el of document.querySelectorAll("[data-emb]")) el.innerHTML = emb(el.dataset.emb, +el.dataset.t || 46);
+$("logo").innerHTML = emb("logo", 40);
+$("salaCod").innerHTML = codigoSala ? `${ic("hash", 12)}Sala ${esc(codigoSala)}` : `${ic("globe", 12)}Online`;
 
 /* ---------- Estado ---------- */
 
-let ws = null, token = store.get("of-token");
+let ws = null, token = store.get("of-token:" + location.pathname);
 let lobby = null, inGame = false, mode = null, map = null, myId = 0, matchCfg = null, hostPid = 0;
 const roster = new Map();
 let me = null, lastCs = -1, snaps = [], clockOff = null, lastSnap = null;
@@ -325,12 +689,14 @@ let invShowT = 0, moneyShown = 0;
 
 /* ---------- Rede ---------- */
 
-function status(t) { $("invite").textContent = t; }
+let salaCheia = false;
+function status(t) { $("invite").innerHTML = `<span class="of-convite-vazio">${esc(t)}</span>`; }
 function connect() {
   const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${location.pathname.replace(/[^/]*$/, "")}ws`;
   ws = new WebSocket(url);
   ws.onopen = () => send({ t: "join", token, name: $("name").value });
   ws.onclose = () => {
+    if (salaCheia) return;
     status("Conexão perdida — tentando de novo…");
     if (inGame) center("Conexão perdida…", "#ff8a7a", 3);
     setTimeout(connect, 1500);
@@ -342,6 +708,7 @@ function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function onMsg(m) {
   switch (m.t) {
     case "lobby": return renderLobby(m);
+    case "cheia": salaCheia = true; $("msg").textContent = m.msg; status(m.msg); return;
     case "match": return enterGame(m);
     case "s": return onSnap(m);
     case "sb":
@@ -367,37 +734,107 @@ function onMsg(m) {
 
 /* ---------- Lobby ---------- */
 
+const MODO_IC = { dm: "crosshair", defuse: "bomb", gg: "chevrons-up" };
+const MODO_CURTO = {
+  dm: "Todos contra todos, renasce na hora, armas de graça.",
+  defuse: "Rebeldes plantam, a Tática desarma. Rodadas, dinheiro e loja.",
+  gg: "Cada abate troca a arma. Vence o último abate com a faca.",
+};
 const nameEl = $("name");
 nameEl.value = store.get("of-name") || "";
 nameEl.addEventListener("input", () => { store.set("of-name", nameEl.value); clearTimeout(nameEl._t); nameEl._t = setTimeout(() => send({ t: "name", name: nameEl.value }), 300); });
-$("bots").innerHTML = Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i ? i : "Nenhum"}</option>`).join("");
-$("modes").innerHTML = Object.entries(OF.MODES).map(([k, v]) => `<button class="mode" data-m="${k}"><b>${v.nome}</b><span>${v.desc}</span></button>`).join("");
-$("map").innerHTML = OF.MAPS.map((m, i) => `<option value="${i}">${m.nome}</option>`).join("");
-const sendCfg = () => send({ t: "cfg", cfg: { mode: lobby.cfg.mode, map: +$("map").value, bots: +$("bots").value, diff: $("diff").value, rounds: +$("rounds").value, frags: +$("frags").value, minutes: +$("minutes").value, ggk: +$("ggk").value } });
-for (const id of ["map", "bots", "diff", "rounds", "frags", "minutes", "ggk"]) $(id).addEventListener("change", sendCfg);
-$("modes").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b || !lobby || !lobby.you.host) return; lobby.cfg.mode = b.dataset.m; sendCfg(); });
+$("modes").innerHTML = Object.entries(OF.MODES).map(([k, v]) =>
+  `<button class="of-modo" data-m="${k}" aria-pressed="false"><span class="of-modo-ic">${ic(MODO_IC[k], 22)}</span><div><b>${esc(v.nome)}</b><span class="d">${esc(MODO_CURTO[k] || v.desc)}</span></div><span class="of-marca-on">${ic("check", 14)}</span></button>`).join("");
+$("maps").innerHTML = OF.MAPS.map((m, i) => `<button class="of-mapa" data-map="${i}" aria-pressed="false"><img alt="" src="${miniMapa(m)}"><span>${esc(m.nome)}</span></button>`).join("");
+for (const b of document.querySelectorAll("#modes .of-modo")) UI.inclinar(b, { max: 6, escala: 1.015 });
+
+// vista de cima do mapa (miniatura dos cartões)
+function miniMapa(m) {
+  const px = 6, cv = document.createElement("canvas");
+  const pad = 2;
+  cv.width = (m.w + pad * 2) * px; cv.height = Math.round(cv.width * 9 / 16);
+  const c = cv.getContext("2d");
+  c.fillStyle = "#0e0f11"; c.fillRect(0, 0, cv.width, cv.height);
+  const s = Math.min(cv.width / (m.w + pad * 2), cv.height / (m.h + pad * 2));
+  const ox = (cv.width - m.w * s) / 2, oz = (cv.height - m.h * s) / 2;
+  for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+    const i = z * m.w + x, lo = m.lo[i], ch = m.ch[i];
+    c.fillStyle = lo >= OF.WALL_H ? "#17191c" : ch === "A" || ch === "B" ? "#b9863a" : m.ce[i] < Infinity ? "#3b3933" : lo > 1.5 ? "#8b8170" : lo > 0 ? "#756c5e" : "#5a5449";
+    c.fillRect(ox + x * s, oz + z * s, s + 0.5, s + 0.5);
+  }
+  for (const [t, cor] of [["r", "#e3753c"], ["t", "#4f9cf0"]]) {
+    c.fillStyle = cor;
+    for (const [x, z] of m.spawns[t]) c.fillRect(ox + (x / OF.CELL - 0.5) * s, oz + (z / OF.CELL - 0.5) * s, s, s);
+  }
+  c.font = `800 ${Math.round(s * 2.4)}px Inter, system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff3dc";
+  for (const k of ["A", "B"]) { const st = m.sites[k]; if (st) c.fillText(k, ox + st.cx / OF.CELL * s, oz + st.cz / OF.CELL * s); }
+  return cv.toDataURL();
+}
+
+function sendCfg() {
+  const c = lobby.cfg;
+  send({ t: "cfg", cfg: { mode: c.mode, map: +c.map, bots: +c.bots, diff: c.diff, rounds: +c.rounds, frags: +c.frags, minutes: +c.minutes, ggk: +c.ggk } });
+}
+function setCfg(k, v) { if (!lobby || !lobby.you.host) return; lobby.cfg[k] = v; sendCfg(); renderLobby(lobby); S.ui(1000); }
+$("modes").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) setCfg("mode", b.dataset.m); });
+$("maps").addEventListener("click", e => { const b = e.target.closest("[data-map]"); if (b) setCfg("map", +b.dataset.map); });
+for (const g of document.querySelectorAll(".of-opcoes .ui-segmentos[data-k]"))
+  g.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) setCfg(g.dataset.k, g.dataset.n ? +b.dataset.v : b.dataset.v); });
+$("botsMenos").onclick = () => lobby && setCfg("bots", Math.max(0, lobby.cfg.bots - 1));
+$("botsMais").onclick = () => lobby && setCfg("bots", Math.min(15, lobby.cfg.bots + 1));
 $("prefs").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) send({ t: "pref", pref: b.dataset.p }); });
 $("start").onclick = () => { S.init(); $("msg").textContent = ""; send({ t: "start" }); };
 $("again").onclick = () => { S.init(); send({ t: "start" }); };
 $("toLobby").onclick = () => send({ t: "toLobby" });
+$("invite").addEventListener("click", e => { const b = e.target.closest("[data-copiar]"); if (b) UI.copiar(b.dataset.copiar); });
+
+// time de cada um no lobby (para as figuras do cenário): preferência ou equilibrado
+function timesDoLobby(m) {
+  const out = [], cnt = { r: 0, t: 0 };
+  for (const p of m.players) if (p.pref === "r" || p.pref === "t") cnt[p.pref]++;
+  for (const p of m.players) {
+    let t = p.pref;
+    if (t !== "r" && t !== "t") { t = cnt.r <= cnt.t ? "r" : "t"; cnt[t]++; }
+    out.push(t);
+  }
+  return out;
+}
 
 function renderLobby(m) {
   lobby = m;
-  if (m.you.token && m.you.token !== token) { token = m.you.token; store.set("of-token", token); }
+  if (m.you.token && m.you.token !== token) { token = m.you.token; store.set("of-token:" + location.pathname, token); }
   const host = m.you.host, c = m.cfg;
-  for (const b of document.querySelectorAll("#modes .mode")) { b.classList.toggle("on", b.dataset.m === c.mode); b.disabled = !host; }
-  for (const b of document.querySelectorAll("#prefs button")) b.classList.toggle("on", b.dataset.p === m.you.pref);
-  for (const el of document.querySelectorAll(".o-defuse, .o-dm, .o-gg")) el.classList.toggle("hidden", !el.classList.contains("o-" + c.mode));
-  $("map").value = c.map; $("bots").value = c.bots; $("diff").value = c.diff; $("rounds").value = c.rounds;
-  $("frags").value = c.frags; $("minutes").value = c.minutes; $("ggk").value = c.ggk;
-  for (const id of ["map", "bots", "diff", "rounds", "frags", "minutes", "ggk"]) $(id).disabled = !host;
-  $("hostNote").textContent = host ? "— você é o anfitrião" : "— o anfitrião escolhe";
-  $("plist").innerHTML = m.players.map(p => `<div class="pl" style="--c:${c.mode === "defuse" ? teamCol(p.pref) : "var(--accent)"}">${esc(p.name)}${p.host ? "<small>anfitrião</small>" : ""}${c.mode === "defuse" && p.pref !== "auto" ? `<small>${OF.TEAMS[p.pref].nome}</small>` : ""}</div>`).join("") || "<span class='tip'>Ninguém ainda.</span>";
-  $("invite").innerHTML = m.addresses.length ? `Na mesma rede Wi-Fi, abram: ${m.addresses.map(a => `<b>${a}</b>`).join(" ou ")}` : "Sem endereço de rede encontrado — jogue em <b>localhost</b> ou conecte o PC à rede.";
+  for (const b of document.querySelectorAll("#modes .of-modo")) { const on = b.dataset.m === c.mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.disabled = !host; }
+  for (const b of document.querySelectorAll("#maps .of-mapa")) { const on = +b.dataset.map === +c.map; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.disabled = !host; }
+  for (const g of document.querySelectorAll(".of-opcoes .ui-segmentos[data-k]"))
+    for (const b of g.children) { const on = String(c[g.dataset.k]) === b.dataset.v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.disabled = !host; }
+  $("botsN").innerHTML = c.bots ? `${ic("bot", 16)}${c.bots}` : "Nenhum";
+  $("botsMenos").disabled = !host || c.bots <= 0; $("botsMais").disabled = !host || c.bots >= 15;
+  for (const b of document.querySelectorAll("#prefs button")) { const on = b.dataset.p === m.you.pref; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+  for (const el of document.querySelectorAll("#lobby .o-defuse, #lobby .o-dm, #lobby .o-gg")) el.classList.toggle("hidden", !el.classList.contains("o-" + c.mode));
+  $("hostNote").innerHTML = host ? `${ic("crown", 13)}você é o anfitrião` : `${ic("lock", 13)}o anfitrião escolhe`;
+  const mp = OF.MAPS[c.map] || OF.MAPS[0];
+  $("mapName").textContent = mp.nome; $("mapDesc").textContent = mp.desc || "";
+  $("mapKick").textContent = `${OF.MODES[c.mode].nome} · mapa`;
+  // esquadrão
+  const times = timesDoLobby(m), def = c.mode === "defuse";
+  const nomeEu = (nameEl.value.trim() || "").slice(0, 14);
+  const dif = { facil: "fáceis", medio: "médios", dificil: "difíceis" }[c.diff] || "";
+  $("plist").innerHTML = m.players.map((p, i) => {
+    const cor = def ? corTime(p.pref === "auto" ? "" : p.pref, p.name) : corNome(p.name);
+    const tag = def && p.pref !== "auto" ? `<span class="ui-selo of-selo-${p.pref}">${OF.TEAMS[p.pref].nome}</span>` : "";
+    return `<li class="of-jog${p.name === nomeEu ? " eu" : ""}">${avatar(p.name, cor)}<span class="n">${esc(p.name)}<small>${p.host ? "anfitrião" : def ? (p.pref === "auto" ? "time automático" : "escolheu o time") : "pronto"}</small></span>${p.host ? `<span class="ui-selo ui-selo--alerta">${ic("crown", 12)}host</span>` : ""}${tag}</li>`;
+  }).join("") + (c.bots ? `<li class="of-jog bots">${avatar("", "#4a4f57", true)}<span class="n">${c.bots} bot${c.bots > 1 ? "s" : ""}<small>${dif} · completam as vagas</small></span></li>` : "") ||
+    `<li class="ui-vazio">${ic("users", 28)}<b>Ninguém ainda</b>Chame a galera.</li>`;
+  $("pcount").textContent = m.max ? `${m.players.length}/${m.max} jogadores` : "";
+  // convite
+  $("invite").innerHTML = m.addresses.length ? m.addresses.map(a => `<div class="of-convite-linha"><span title="${esc(a)}">${esc(a.replace(/^https?:\/\//, ""))}</span><button class="ui-btn ui-btn--p ui-btn--icone" data-copiar="${esc(a)}" aria-label="Copiar endereço" data-dica="Copiar">${ic("copy", 16)}</button></div>`).join("")
+    : `<span class="of-convite-vazio">Sem endereço de rede encontrado: jogue em <b>localhost</b> ou conecte o PC à rede.</span>`;
   $("start").classList.toggle("hidden", !host);
-  $("waitNote").textContent = host ? "" : m.phase === "play" ? "Partida em andamento — entrando…" : "Aguardando o anfitrião começar…";
+  $("waitNote").innerHTML = host ? "" : `${ic("loader-circle", 18, "ui-girando")}${m.phase === "play" ? "Partida em andamento, entrando…" : "Aguardando o anfitrião começar…"}`;
   $("overHost").classList.toggle("hidden", !host);
   $("overWait").classList.toggle("hidden", host);
+  if (!inGame) { prepararCena(+c.map); cena.figuras = figurasDoLobby(m, times); }
   if (m.phase === "lobby") {
     $("over").classList.add("hidden");
     if (inGame) exitGame();
@@ -405,16 +842,104 @@ function renderLobby(m) {
   }
 }
 
+/* --- cenário 3D do lobby: o mapa escolhido em câmera lenta --- */
+const cena = { idx: -1, map: null, t: 0, planos: [], figuras: [], fade: 1 };
+function prepararCena(idx, forcar) {
+  if (inGame || !OF.MAPS[idx]) return;
+  if (idx === cena.idx && cena.map && !forcar) return;
+  cena.idx = idx; cena.map = OF.MAPS[idx];
+  try { R.buildWorld(cena.map); } catch { cena.map = null; return; }
+  cena.planos = planosDo(cena.map);
+  cena.t = 0; cena.fade = 1;
+  if (lobby) cena.figuras = figurasDoLobby(lobby, timesDoLobby(lobby));
+}
+function planosDo(m) {
+  const W = m.w * OF.CELL, H = m.h * OF.CELL, cx = W / 2, cz = H / 2, big = Math.max(W, H);
+  const meio = l => l.length ? [l.reduce((s, p) => s + p[0], 0) / l.length, l.reduce((s, p) => s + p[1], 0) / l.length] : [cx, cz];
+  const P = [];
+  // 1) órbita alta em volta do mapa
+  P.push(f => { const a = 0.6 + f * 0.55, r = big * 0.44; return { p: [cx + Math.cos(a) * r, big * 0.3, cz + Math.sin(a) * r], alvo: [cx, 0, cz] }; });
+  // 2) e 3) giro baixo sobre cada bomb site
+  for (const k of ["A", "B"]) {
+    const s = m.sites[k]; if (!s) continue;
+    const a0 = Math.atan2(cz - s.cz, cx - s.cx);
+    P.push(f => { const a = a0 - 0.35 + f * 0.7, r = 13; return { p: [s.cx + Math.cos(a) * r, 10 - f * 2, s.cz + Math.sin(a) * r], alvo: [s.cx, 1, s.cz] }; });
+  }
+  // 4) voo rasante da base dos Rebeldes até a da Tática
+  const a = meio(m.spawns.r), b = meio(m.spawns.t);
+  if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 10) P.push(f => {
+    const k = 0.1 + f * 0.6, x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { p: [x, 13, z], alvo: [x + (b[0] - a[0]) / d * 14, 0, z + (b[1] - a[1]) / d * 14] };
+  });
+  return P;
+}
+function figurasDoLobby(m, times) {
+  const map = cena.map;
+  if (!map) return [];
+  const def = m.cfg.mode === "defuse", out = [], usados = { r: 0, t: 0 };
+  const lista = m.players.map((p, i) => ({ team: def ? times[i] : "f" }));
+  for (let i = 0; i < Math.min(m.cfg.bots, 15); i++) lista.push({ team: def ? (i % 2 ? "t" : "r") : "f" });
+  const W = map.w * OF.CELL / 2, H = map.h * OF.CELL / 2;
+  const armasLivres = ["fuzilR", "fuzilT", "smg", "sniper", "escopeta", "magnum"];
+  lista.forEach((f, i) => {
+    const lado = def ? f.team : i % 2 ? "t" : "r";
+    const sp = map.spawns[lado];
+    if (!sp || !sp.length || usados[lado] >= sp.length) return;
+    const [x, z] = sp[usados[lado]++];
+    const ci = OF.cellOf(map, x, z), y = ci >= 0 ? map.lo[ci] : 0;
+    out.push({ id: i + 1, x, y, z, yaw: Math.atan2(-(W - x), -(H - z)) + (Math.sin(i * 7.3) * 0.5), pitch: 0, crouch: i % 5 === 3, alive: true, deadT: 0,
+      team: f.team, wep: def ? (f.team === "r" ? "fuzilR" : "fuzilT") : armasLivres[i % armasLivres.length], phase: 0, moveAmt: 0 });
+  });
+  return out;
+}
+function desenharCena(dt) {
+  const reduz = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const DUR = 13, n = cena.planos.length;
+  if (!n) return;
+  cena.t += reduz ? 0 : dt;
+  const k = Math.floor(cena.t / DUR) % n, f = (cena.t % DUR) / DUR;
+  const c = cena.planos[k](reduz ? 0.4 : f);
+  const dx = c.alvo[0] - c.p[0], dy = c.alvo[1] - c.p[1], dz = c.alvo[2] - c.p[2];
+  const cam = { x: c.p[0], y: c.p[1], z: c.p[2], yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov: 58 * DEG };
+  R.frame({ cam, players: cena.figuras, items: [], nades: [], smokes: [], bomb: null, view: null, dt, lowRes: isTouch });
+  // escurece na troca de plano
+  const borda = Math.min(f * DUR, (1 - f) * DUR);
+  const alvoFade = reduz || n < 2 ? 0 : Math.max(0, 1 - borda / 0.7);
+  cena.fade += (Math.min(cena.fade, alvoFade) - cena.fade) * (cena.fade > alvoFade ? Math.min(1, dt * 3) : 1);
+  if (cena.t < 0.05) cena.fade = 1;
+  const op = Math.max(alvoFade, cena.fade).toFixed(2);
+  if ($("cenaFade").style.opacity !== op) $("cenaFade").style.opacity = op;
+}
+
+/* ---------- Fim de partida ---------- */
+
 function showOver(r) {
-  $("overTitle").textContent = r.title;
-  const gg = r.mode === "gg";
-  $("overBoard").innerHTML = `<tr><th>Jogador</th>${r.mode === "defuse" ? "<th>Time</th>" : ""}<th class="n">${gg ? "Nível" : "Pontos"}</th><th class="n">Abates</th><th class="n">Mortes</th></tr>` +
-    r.list.map(p => `<tr><td style="color:${r.mode === "defuse" ? teamCol(p.tm) : "#fff"}">${esc(p.n)}${p.b ? " <small style='color:var(--muted)'>bot</small>" : ""}</td>${r.mode === "defuse" ? `<td>${OF.TEAMS[p.tm]?.nome || ""}</td>` : ""}<td class="n">${gg ? p.gg + 1 : p.s}</td><td class="n">${p.k}</td><td class="n">${p.d}</td></tr>`).join("");
+  const gg = r.mode === "gg", def = r.mode === "defuse";
+  const meuNome = roster.get(myId)?.name;
+  const minhaPos = r.list.findIndex(p => p.n === meuNome);
+  const venceu = def ? !!(me && me.tm === r.win) : minhaPos === 0;
+  if (def && r.win) {
+    const o = r.win === "r" ? "t" : "r", sc = r.scores || {};
+    $("overTitle").innerHTML = `<span style="color:${corTime(r.win)}">${OF.TEAMS[r.win].nome}</span> ${r.win === "r" ? "venceram" : "venceu"}`;
+    $("overSelo").innerHTML = `${emb(r.win, 14)}Placar ${sc[r.win] ?? ""} × ${sc[o] ?? ""}`;
+  } else {
+    $("overTitle").textContent = r.list[0] ? `${r.list[0].n} venceu` : r.title;
+    $("overSelo").innerHTML = minhaPos >= 0 ? `${ic(venceu ? "trophy" : "medal", 13)}Você ficou em ${minhaPos + 1}º` : `${ic("flag", 13)}${esc(OF.MODES[r.mode]?.nome || "")}`;
+  }
+  $("overSelo").className = "ui-selo " + (venceu ? "ui-selo--acento" : "");
+  $("overIc").className = "of-trofeu" + (venceu ? "" : " perdeu");
+  $("overIc").innerHTML = ic(venceu ? "trophy" : def ? "shield" : "medal", 32);
+  $("overBoard").innerHTML = `<tr><th class="pos">#</th><th>Jogador</th>${def ? "<th>Time</th>" : ""}<th class="n">${gg ? "Nível" : "Pontos"}</th><th class="n">Abates</th><th class="n">Mortes</th></tr>` +
+    r.list.map((p, i) => `<tr class="${p.n === meuNome ? "eu" : ""} ${i === 0 ? "lider" : ""}"><td class="pos">${i === 0 ? ic("trophy", 15) : i + 1}</td>` +
+      `<td><span class="of-quem">${avatar(p.n, def ? corTime(p.tm, p.n) : corNome(p.n), p.b)}<b>${esc(p.n)}</b>${p.b ? `<span class="of-tag">bot</span>` : ""}</span></td>` +
+      `${def ? `<td><span class="ui-selo of-selo-${p.tm}">${OF.TEAMS[p.tm]?.nome || ""}</span></td>` : ""}<td class="n">${gg ? p.gg + 1 : p.s}</td><td class="n">${p.k}</td><td class="n">${p.d}</td></tr>`).join("");
   $("over").classList.remove("hidden");
   closeMenus();
   if (document.pointerLockElement) document.exitPointerLock();
   $("pause").classList.add("hidden");
-  S.chord(r.win ? me && me.tm === r.win : r.list[0] && roster.get(myId)?.name === r.list[0].n);
+  $("board").classList.add("hidden"); boardOpen = false;
+  S.chord(venceu);
 }
 
 /* ---------- Entrar / sair da partida ---------- */
@@ -430,11 +955,13 @@ function enterGame(m) {
   $("lobby").classList.add("hidden"); $("over").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("feed").innerHTML = "";
+  $("cenaFade").style.opacity = 0; cena.idx = -1;
   $("hScR").classList.toggle("hidden", mode !== "defuse"); $("hScT").classList.toggle("hidden", mode !== "defuse");
+  hudCache.sc = ""; hudCache.w = ""; hudCache.ar = "";
   $("pTeam").classList.toggle("hidden", mode !== "defuse");
   if (isTouch) $("touch").classList.remove("hidden");
   else openPause("Clique para jogar", `${OF.MODES[mode].nome} · ${map.nome}`);
-  center(OF.MODES[mode].nome, "#fff", 3, false, mode === "defuse" ? "Rebeldes plantam, Tática desarma" : mode === "gg" ? "Cada abate troca sua arma — termine com a faca" : `Primeiro a ${matchCfg.frags} abates`);
+  center(OF.MODES[mode].nome, "#fff", 3, false, mode === "defuse" ? "Rebeldes plantam, Tática desarma" : mode === "gg" ? "Cada abate troca sua arma. Termine com a faca" : `Primeiro a ${matchCfg.frags} abates`);
 }
 
 function exitGame() {
@@ -443,6 +970,7 @@ function exitGame() {
   closeMenus(); $("pause").classList.add("hidden"); $("board").classList.add("hidden"); boardOpen = false;
   if (document.pointerLockElement) document.exitPointerLock();
   $("lobby").classList.remove("hidden");
+  if (lobby) prepararCena(+lobby.cfg.map, true);
 }
 
 /* ---------- Fotos do servidor ---------- */
@@ -639,16 +1167,18 @@ function flashAt(x, y, z) {
 let centerT = 0;
 function center(text, color = "#fff", dur = 2.5, small = false, sub = "") {
   const el = $("center");
-  el.innerHTML = `<span style="color:${color};font-size:${small ? ".6em" : "1em"}">${esc(text)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}`;
+  el.innerHTML = `<div class="of-centro${small ? " p" : ""}"><b style="color:${esc(color)}">${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
   centerT = nowS() + dur;
 }
 function addFeed(kid, vid, w, hs) {
   const el = document.createElement("div");
   const kn = kid > 0 ? rosterName(kid) : "", vn = rosterName(vid);
   if (kid === myId || vid === myId) el.className = "mine";
-  const wn = w === "he" ? "granada" : w === "bomba" ? "explosão" : W[w]?.nome || "";
-  el.innerHTML = (kid > 0 && kid !== vid ? `<span style="color:${teamCol(rosterTeam(kid))}">${esc(kn)}</span>` : "") +
-    `<span class="w">${kid > 0 && kid !== vid ? esc(wn) : "☠"}${hs ? " ⌖" : ""}</span><span style="color:${teamCol(rosterTeam(vid))}">${esc(vn)}</span>`;
+  const wn = w === "he" ? "Granada" : w === "bomba" ? "Explosão" : W[w]?.nome || "";
+  const quem = (id, n) => `<span style="color:${mode === "defuse" ? teamCol(rosterTeam(id)) : "#fff"}">${esc(n)}</span>`;
+  const outro = kid > 0 && kid !== vid;
+  const sil = !outro ? ic("skull", 16) : Armas.tem(w) ? Armas.svg(w, { altura: 16, titulo: wn }) : esc(wn);
+  el.innerHTML = (outro ? quem(kid, kn) : "") + `<span class="w">${sil}${hs ? Icones.svg("crosshair", { tamanho: 14, titulo: "Na cabeça" }) : ""}</span>` + quem(vid, vn);
   const feed = $("feed");
   feed.append(el);
   while (feed.children.length > 6) feed.firstChild.remove();
@@ -656,7 +1186,7 @@ function addFeed(kid, vid, w, hs) {
 }
 function chatLine(m) {
   const el = document.createElement("div");
-  el.innerHTML = `${m.dead ? "<span style='color:#aaa'>*morto* </span>" : ""}${m.team ? "<span style='color:#aaa'>(time) </span>" : ""}<span style="color:${teamCol(m.tm)}">${esc(m.n)}</span>: ${esc(m.x)}`;
+  el.innerHTML = `${m.dead ? "<span style='color:#9a9488'>[morto] </span>" : ""}${m.team ? "<span style='color:#9a9488'>(time) </span>" : ""}<span style="color:${teamCol(m.tm)}">${esc(m.n)}</span>: ${esc(m.x)}`;
   const log = $("chatlog");
   log.append(el);
   while (log.children.length > 7) log.firstChild.remove();
@@ -665,18 +1195,25 @@ function chatLine(m) {
 }
 
 function renderBoard() {
+  if (!mode || !map) return;
   const list = [...roster.values()];
-  const row = p => `<tr class="${p.id === myId ? "me" : ""} ${p.alive ? "" : "dead"}"><td>${esc(p.name)}${p.bot ? " <small style='color:var(--muted)'>bot</small>" : ""}${p.bomb && (me && me.tm === "r") ? " 💣" : ""}${p.id === hostPid ? " ★" : ""}</td>` +
-    `${mode === "gg" ? `<td class="n">${p.gg + 1}</td>` : ""}<td class="n">${p.k}</td><td class="n">${p.d}</td>${mode === "defuse" && me && p.team === me.tm ? `<td class="n">$${p.money}</td>` : mode === "defuse" ? "<td></td>" : ""}<td class="n">${p.bot ? "BOT" : p.id === myId ? myPing : p.ping}</td></tr>`;
-  const head = `<tr><th>Nome</th>${mode === "gg" ? "<th class='n'>Nível</th>" : ""}<th class="n">Abates</th><th class="n">Mortes</th>${mode === "defuse" ? "<th class='n'>$</th>" : ""}<th class="n">Ping</th></tr>`;
-  let html = `<div style="color:var(--muted);font-weight:700;margin-bottom:6px">${OF.MODES[mode].nome} · ${map.nome}</div>`;
-  if (mode === "defuse") {
-    const sc = lastSnap ? lastSnap.rd : [0, 0, 0, 0, 0];
+  const def = mode === "defuse";
+  const row = (p, i) => `<tr class="${p.id === myId ? "eu" : ""} ${p.alive ? "" : "morto"}"><td class="pos">${i + 1}</td>` +
+    `<td><span class="of-quem">${avatar(p.name, def ? corTime(p.team, p.name) : corNome(p.name), p.bot)}<b>${esc(p.name)}</b>` +
+    `${p.id === hostPid ? Icones.svg("crown", { tamanho: 14, titulo: "Anfitrião" }) : ""}${p.bomb && me && me.tm === "r" ? Armas.svg("bomba", { altura: 14, titulo: "Com a bomba" }) : ""}${p.alive ? "" : ic("skull", 14)}${p.bot ? `<span class="of-tag">bot</span>` : ""}</span></td>` +
+    `${mode === "gg" ? `<td class="n">${p.gg + 1}</td>` : ""}<td class="n">${p.k}</td><td class="n">${p.d}</td>` +
+    `${def && me && p.team === me.tm ? `<td class="n" style="color:#a6e08a">$${p.money}</td>` : def ? "<td></td>" : ""}<td class="n" style="color:var(--ui-suave)">${p.bot ? "—" : p.id === myId ? myPing : p.ping}</td></tr>`;
+  const head = `<tr><th class="pos">#</th><th>Jogador</th>${mode === "gg" ? "<th class='n'>Nível</th>" : ""}<th class="n">Abates</th><th class="n">Mortes</th>${def ? "<th class='n'>$</th>" : ""}<th class="n">Ping</th></tr>`;
+  const rd = lastSnap ? lastSnap.rd : [0, 0, 0, 0, 0];
+  let html = `<div class="of-placar-cab"><div><div class="ui-sobretitulo">${ic(MODO_IC[mode], 14)}${esc(OF.MODES[mode].nome)} · ${esc(map.nome)}</div>` +
+    `<div class="of-h of-h--m" style="margin-top:6px">Placar</div></div>${def ? `<span class="ui-selo">${ic("flag", 12)}Rodada ${rd[2] || 1}</span>` : matchCfg ? `<span class="ui-selo">${ic("target", 12)}${mode === "dm" ? `Até ${matchCfg.frags} abates` : `${OF.GG_LADDER.length} níveis`}</span>` : ""}</div>`;
+  if (def) {
     const team = t => list.filter(p => p.team === t).sort((a, b) => b.s - a.s || b.k - a.k);
-    html += `<div class="cols">` + ["r", "t"].map(t => `<div><h3 style="color:${teamCol(t)}"><span>${OF.TEAMS[t].nome}</span><span>${t === "r" ? sc[3] : sc[4]}</span></h3><table class="board">${head}${team(t).map(row).join("")}</table></div>`).join("") + `</div>`;
+    html += `<div class="of-placar-cols">` + ["r", "t"].map(t => `<div><div class="of-placar-time" style="--c:${teamCol(t)}"><b>${emb(t, 22)}${OF.TEAMS[t].nome}</b><strong>${t === "r" ? rd[3] : rd[4]}</strong></div>` +
+      `<table class="of-tabela">${head}${team(t).map(row).join("")}</table></div>`).join("") + `</div>`;
   } else {
     list.sort(mode === "gg" ? (a, b) => b.gg - a.gg || b.k - a.k : (a, b) => b.s - a.s || b.k - a.k);
-    html += `<table class="board">${head}${list.map(row).join("")}</table>`;
+    html += `<table class="of-tabela">${head}${list.map(row).join("")}</table>`;
   }
   $("board").innerHTML = html;
 }
@@ -709,20 +1246,65 @@ function itemInfo(k) {
   if (k === "kit") have = me && me.kit;
   return { name, price, have };
 }
+const TIPO_ARMA = { pistol: "Pistola", smg: "Submetralhadora", rifle: "Fuzil de assalto", sniper: "Fuzil de precisão", shotgun: "Escopeta" };
+const DESC_ITEM = {
+  colete: "Reduz o dano de tiros no corpo.", capacete: "Colete e capacete: protege também a cabeça.", kit: "Desarma a bomba na metade do tempo.",
+  he: "Explode pouco depois de quicar. Dano em área.", flash: "Cega quem estiver olhando para ela.", smoke: "Cortina de fumaça que bloqueia a visão.",
+};
+let shopSig = "", vitrine = null, vitItem = null;
 function renderShop() {
   const dm = mode === "dm";
-  $("buyMoney").textContent = dm ? "Tudo grátis" : `$ ${me ? me.$ : 0}`;
-  $("shop").innerHTML = shopItems().map(([cat, items]) => `<h3>${cat}</h3>` + items.map(([k, key]) => {
-    const i = itemInfo(k);
+  $("buyMoney").innerHTML = dm ? `${ic("sparkles", 18)}Tudo grátis` : `${ic("banknote", 20)}$ ${me ? me.$ : 0}`;
+  const cats = shopItems(), sig = cats.map(c => c[1].map(i => i.join(":")).join(",")).join("|");
+  if (sig !== shopSig) {
+    shopSig = sig;
+    $("shop").innerHTML = cats.map(([cat, items]) => `<div class="of-cat"><h3>${cat}</h3>` + items.map(([k, key]) => {
+      const nm = (W[k] || OF.EQUIP[k]).nome;
+      return `<button class="of-item" data-b="${k}"><span class="ui-kbd">${key}</span><span class="tem">${ic("circle-check", 16)}</span>` +
+        `<span class="sil">${arma(k, k === "sniper" || k.startsWith("fuzil") || k === "escopeta" ? 30 : W[k] && W[k].nade ? 40 : 36)}</span>` +
+        `<span class="lin"><span class="nm">${esc(nm)}</span><span class="pr"></span></span></button>`;
+    }).join("") + `</div>`).join("");
+    if (!vitItem || !cats.some(c => c[1].some(i => i[0] === vitItem))) previewItem(W[L.cur] && cats.some(c => c[1].some(i => i[0] === L.cur)) ? L.cur : cats[2][1][0][0]);
+  }
+  for (const b of $("shop").querySelectorAll("[data-b]")) {
+    const k = b.dataset.b, i = itemInfo(k);
     const can = me && me.buy && (dm || me.$ >= i.price) && !(i.have && !(W[k] && !W[k].nade));
-    return `<button data-b="${k}" ${can ? "" : "disabled"} class="${i.have ? "have" : ""}"><span><span class="k">${key}</span> ${i.name}</span><span class="p">${dm ? "" : "$" + i.price}</span></button>`;
-  }).join("")).join("");
-  $("buyTip").innerHTML = me && !me.buy ? "<b style='color:#ff8b78'>Fora da área ou do tempo de compra.</b>" : dm ? "No mata-mata você escolhe a arma principal nos primeiros segundos após nascer. Ela volta sempre que renascer." : "Clique ou use as teclas indicadas. <kbd>B</kbd> ou <kbd>Esc</kbd> fecha. Comprar a mesma arma de novo enche a munição ($100).";
+    b.disabled = !can; b.classList.toggle("have", !!i.have);
+    b.querySelector(".pr").textContent = dm ? (i.have ? "Em mãos" : "") : i.have && !(W[k] && !W[k].nade) ? "Comprado" : "$" + i.price;
+  }
+  $("buyTip").innerHTML = me && !me.buy ? `<b style='color:#ff9a86'>${ic("lock", 14)} Fora da área ou do tempo de compra.</b>` : dm ? "No mata-mata você escolhe a arma principal nos primeiros segundos após nascer. Ela volta sempre que renascer." : `Clique ou use as teclas indicadas. ${tecla("B")} ou ${tecla("Esc")} fecha. Comprar a mesma arma de novo enche a munição ($100).`;
 }
-$("shop").addEventListener("click", e => { const b = e.target.closest("[data-b]"); if (b && !b.disabled) buyItem(b.dataset.b); });
+function previewItem(k) {
+  if (!k) return;
+  vitItem = k;
+  for (const b of $("shop").querySelectorAll("[data-b]")) b.classList.toggle("foco", b.dataset.b === k);
+  if (!vitrine && !vitrine0) { vitrine0 = true; try { vitrine = R.vitrine($("vitrine")); } catch { vitrine = null; } if (!vitrine) $("vitrine").classList.add("hidden"); }
+  if (vitrine) vitrine.mostrar(k === "capacete" ? "capacete" : k);
+  const w = W[k], e = OF.EQUIP[k];
+  let html = `<div><div class="tipo">${w ? (w.nade ? "Granada" : TIPO_ARMA[w.kind] || "Arma") : "Equipamento"}</div><h3>${esc((w || e).nome)}</h3></div>`;
+  if (w && !w.nade) {
+    const pct = v => Math.round(Math.max(0.04, Math.min(1, v)) * 100) + "%";
+    const bar = (n, v) => `<div class="of-barra"><span>${n}</span><i style="--v:${pct(v)}"></i></div>`;
+    html += `<div class="of-barras">${bar("Dano", w.dmg * (w.pellets || 1) / 120)}${bar("Cadência", 1 / w.rate / 12.5)}${bar("Precisão", 1 - Math.sqrt((w.spread || 0.01) / 0.07))}${bar("Mobilidade", (w.speed - 0.8) / 0.2)}</div>` +
+      `<div class="of-vit-rodape"><span>Pente <b>${w.mag} / ${w.res}</b></span><span>${w.auto ? "Automática" : "Semiautomática"}</span></div>`;
+  } else html += `<p>${DESC_ITEM[k] || ""}</p>`;
+  if (mode !== "dm") html += `<div class="of-vit-rodape"><span>Preço</span><b style="color:var(--ui-ok)">$ ${itemInfo(k).price}</b></div>`;
+  $("vitInfo").innerHTML = html;
+}
+let vitrine0 = false;
+$("shop").addEventListener("click", e => { const b = e.target.closest("[data-b]"); if (!b) return; previewItem(b.dataset.b); if (!b.disabled) buyItem(b.dataset.b); });
+$("shop").addEventListener("pointerover", e => { const b = e.target.closest("[data-b]"); if (b && e.pointerType === "mouse" && b.dataset.b !== vitItem) previewItem(b.dataset.b); });
+$("shop").addEventListener("focusin", e => { const b = e.target.closest("[data-b]"); if (b) previewItem(b.dataset.b); });
+{ // arrastar gira a arma
+  const cv = $("vitrine"); let x0 = null;
+  cv.addEventListener("pointerdown", e => { x0 = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e => { if (x0 == null || !vitrine) return; vitrine.girar(e.clientX - x0); x0 = e.clientX; });
+  cv.addEventListener("pointerup", () => { x0 = null; });
+}
+$("buyX").onclick = () => { closeMenus(); lock(); };
 function buyItem(k) { send({ t: "buy", w: k }); S.ui(1000); }
 function shopKey(key) {
-  for (const [, items] of shopItems()) for (const [k, kk] of items) if (kk === key) { buyItem(k); return true; }
+  for (const [, items] of shopItems()) for (const [k, kk] of items) if (kk === key) { previewItem(k); buyItem(k); return true; }
   return false;
 }
 
@@ -747,24 +1329,64 @@ function lock() {
   const c = $("gl");
   try { const p = c.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => c.requestPointerLock()); } catch { c.requestPointerLock(); }
 }
+let pauseNoLobby = false;
+function abaAjustes(aba) {
+  for (const b of document.querySelectorAll("#pause [data-aba]")) { const on = b.dataset.aba === aba; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }
+  for (const p of document.querySelectorAll("#pause [data-painel]")) p.classList.toggle("hidden", p.dataset.painel !== aba);
+}
+document.querySelector("#pause .ui-abas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (b) abaAjustes(b.dataset.aba); });
 function openPause(title = "Pausado", sub = "O jogo continua rolando para os outros.") {
+  pauseNoLobby = false;
+  $("pauseKicker").textContent = inGame && mode ? `${OF.MODES[mode].nome} · ${map.nome}` : "Ofensiva";
   $("pauseTitle").textContent = title; $("pauseSub").textContent = sub;
-  $("resume").textContent = title === "Pausado" ? "Continuar" : "Jogar";
+  $("resume").innerHTML = `${ic("play", 18)}<span>${title === "Pausado" ? "Continuar" : "Jogar"}</span>`;
   $("pStop").classList.toggle("hidden", !(lobby && lobby.you.host));
+  $("pLeave").classList.remove("hidden");
+  $("pTeam").classList.toggle("hidden", mode !== "defuse");
+  abaAjustes("ajustes");
   $("pause").classList.remove("hidden");
 }
-$("resume").onclick = () => { S.init(); $("pause").classList.add("hidden"); lock(); };
-$("pLeave").onclick = () => { leaving = true; location.href = "../index.html"; };
-$("pStop").onclick = () => { if (confirm("Encerrar a partida para todo mundo?")) send({ t: "stop" }); };
+// ajustes abertos pelo lobby (sem partida)
+function abrirAjustes(aba) {
+  pauseNoLobby = true;
+  $("pauseKicker").textContent = "Ofensiva";
+  $("pauseTitle").textContent = "Ajustes"; $("pauseSub").textContent = "Valem para todas as partidas neste aparelho.";
+  $("resume").innerHTML = `${ic("check", 18)}<span>Pronto</span>`;
+  for (const id of ["pTeam", "pStop", "pLeave"]) $(id).classList.add("hidden");
+  abaAjustes(aba);
+  $("pause").classList.remove("hidden");
+  $("resume").focus();
+}
+$("btnAjustes").onclick = () => abrirAjustes("ajustes");
+$("btnControles").onclick = () => abrirAjustes("controles");
+$("pause").addEventListener("pointerdown", e => { if (e.target === $("pause") && pauseNoLobby) $("pause").classList.add("hidden"); });
+$("resume").onclick = () => { S.init(); $("pause").classList.add("hidden"); if (!pauseNoLobby) lock(); };
+$("pLeave").onclick = () => { leaving = true; location.href = "../../"; };
+$("pStop").onclick = () => {
+  const m = UI.modal(`<h2 class="of-h of-h--m" style="margin-bottom:8px">Encerrar a partida?</h2><p class="ui-sub">Todo mundo volta para o lobby.</p>` +
+    `<div class="ui-grupo-btn" style="margin-top:18px;justify-content:flex-end"><button class="ui-btn ui-btn--fantasma" data-x>Cancelar</button><button class="ui-btn ui-btn--perigo" data-ok>${ic("flag", 16)}Encerrar</button></div>`);
+  m.el.querySelector("[data-x]").onclick = m.fechar;
+  m.el.querySelector("[data-ok]").onclick = () => { m.fechar(); send({ t: "stop" }); };
+};
 $("pTeam").onclick = () => { $("pause").classList.add("hidden"); openMenu("team"); };
 $("tsR").onclick = () => { send({ t: "team", team: "r" }); closeMenus(); lock(); };
 $("tsT").onclick = () => { send({ t: "team", team: "t" }); closeMenus(); lock(); };
 $("tsX").onclick = () => { closeMenus(); lock(); };
 for (const [id, key, fmt] of [["sens", "sens", v => (+v).toFixed(1)], ["fov", "fov", v => v + "°"], ["vol", "vol", v => Math.round(v * 100) + "%"]]) {
   const el = $(id);
-  el.value = settings[key]; $(id + "V").textContent = fmt(settings[key]);
-  el.addEventListener("input", () => { settings[key] = +el.value; $(id + "V").textContent = fmt(el.value); if (key === "vol") S.setVol(settings.vol); saveSettings(); });
+  const pinta = () => el.style.setProperty("--p", ((el.value - el.min) / (el.max - el.min) * 100) + "%");
+  el.value = settings[key]; $(id + "V").textContent = fmt(settings[key]); pinta();
+  el.addEventListener("input", () => { settings[key] = +el.value; $(id + "V").textContent = fmt(el.value); pinta(); if (key === "vol") S.setVol(settings.vol); saveSettings(); });
 }
+function pintaMira() { for (const b of $("miraCor").children) { const on = b.dataset.c === settings.mira; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } }
+$("miraCor").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; settings.mira = b.dataset.c; saveSettings(); pintaMira(); });
+pintaMira();
+$("teclas").innerHTML = [
+  ["Andar", ["W", "A", "S", "D"]], ["Mirar / atirar", ["Mouse", "Clique"]], ["Pular", ["Espaço"]], ["Agachar", ["C", "Ctrl"]],
+  ["Andar em silêncio", ["Shift"]], ["Recarregar", ["R"]], ["Trocar arma", ["1–5", "Rodinha"]], ["Última arma", ["Q"]],
+  ["Plantar / desarmar", ["E (segure)"]], ["Largar arma", ["G"]], ["Loja", ["B"]], ["Placar", ["Tab"]],
+  ["Trocar de time", ["M"]], ["Chat geral / time", ["Y", "U"]], ["Luneta / facada forte", ["Botão direito"]], ["Menu", ["Esc"]],
+].map(([a, ks]) => `<div><dt>${a}</dt><dd>${ks.map(k => `<span class="ui-kbd">${k}</span>`).join("")}</dd></div>`).join("");
 S.vol = settings.vol;
 
 document.addEventListener("pointerlockchange", () => {
@@ -779,7 +1401,7 @@ window.addEventListener("beforeunload", e => { if (inGame && L.alive && !leaving
 const controlling = () => inGame && (locked || isTouch) && (!menuOpen || menuOpen === "chat") && $("pause").classList.contains("hidden");
 
 document.addEventListener("keydown", e => {
-  if (!inGame) return;
+  if (!inGame) { if (e.code === "Escape" && pauseNoLobby && !$("pause").classList.contains("hidden")) $("pause").classList.add("hidden"); return; }
   if (menuOpen === "chat") {
     if (e.code === "Enter") { const x = $("chatin").value.trim(); if (x) send({ t: "say", x, team: $("chatin").dataset.team === "1" }); $("chatin").value = ""; closeMenus(); }
     else if (e.code === "Escape") closeMenus();
@@ -1036,7 +1658,8 @@ function frame(tNow) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (tNow - lastT) / 1000);
   lastT = tNow;
-  if (!inGame || !map) return;
+  if (!inGame) { if (cena.map && !document.hidden) desenharCena(dt); return; }
+  if (!map) return;
   const t = nowS();
   curPlayers = interp();
 
@@ -1243,7 +1866,7 @@ function drawHud(dt, t, cam) {
     const rd = s.rd;
     let left = rd[1] - (serverNow() - s.tm) / 1000;
     const timer = $("hTimer");
-    if (mode === "defuse" && s.bm[0] === 3) { timer.textContent = "💣 " + fmtT(s.bm[4] - (serverNow() - s.tm) / 1000); timer.classList.add("bomb"); }
+    if (mode === "defuse" && s.bm[0] === 3) { timer.innerHTML = ic("bomb", 22) + fmtT(s.bm[4] - (serverNow() - s.tm) / 1000); timer.classList.add("bomb"); }
     else { timer.textContent = fmtT(left); timer.classList.remove("bomb"); }
     if (mode === "defuse") { $("hScR").textContent = `Rebeldes ${rd[3]}`; $("hScT").textContent = `${rd[4]} Tática`; }
   }
@@ -1252,11 +1875,15 @@ function drawHud(dt, t, cam) {
   $("hHp").classList.toggle("hidden", !showMe); $("hAr").classList.toggle("hidden", !showMe); $("hAmmo").classList.toggle("hidden", !showMe);
   $("hMoney").classList.toggle("hidden", !(me && mode === "defuse"));
   if (me) {
-    $("hHp").lastChild.textContent = me.hp;
-    $("hHp").style.color = me.hp <= 25 ? "#ff5a4a" : "";
-    $("hAr").lastChild.textContent = me.ar + (me.hl ? "" : "");
-    $("hAr").firstChild.textContent = me.hl ? "⛑" : "⛨";
-    $("hMoney").textContent = `$ ${me.$}`;
+    const hp = $("hHp"), ar = $("hAr");
+    hp.querySelector("b").textContent = me.hp;
+    hp.style.setProperty("--v", Math.max(0, Math.min(100, me.hp)) + "%");
+    hp.classList.toggle("baixo", me.hp <= 25);
+    ar.querySelector("b").textContent = me.ar;
+    ar.style.setProperty("--v", Math.max(0, Math.min(100, me.ar)) + "%");
+    const arIc = me.hl ? "hard-hat" : "shield-half";
+    if (ar.dataset.ic !== arIc) { ar.dataset.ic = arIc; $("hArIc").innerHTML = ic(arIc, 22); $("hArIc").title = me.hl ? "Colete e capacete" : "Colete"; }
+    $("hMoney").lastElementChild.textContent = `$ ${me.$}`;
     const it = slotItem(L.cur);
     $("hAmmo").querySelector(".wn").textContent = W[L.cur] ? W[L.cur].nome : "";
     let am = "";

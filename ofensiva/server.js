@@ -17,7 +17,7 @@ const Bots = require("./bots.js");
 let PORT = Number(process.env.PORT) || 3000;
 let BASE = "/";
 const TICK = 1 / 60;
-const MAX_PLAYERS = 16;
+let MAX_PLAYERS = 16; // jogadores por partida (humanos + bots); a sala pode limitar a menos
 const W = OF.WEAPONS;
 const WI = Object.fromEntries(OF.WEP_LIST.map((k, i) => [k, i]));
 const FREEZE = 5, ROUND_TIME = 115, BOMB_TIME = 40, PLANT_TIME = 3, END_TIME = 5, BUY_TIME = 25;
@@ -122,7 +122,7 @@ function lanAddresses() {
 
 function lobbyMsg(h) {
   return JSON.stringify({
-    t: "lobby", phase, cfg, results,
+    t: "lobby", phase, cfg, results, max: MAX_PLAYERS,
     you: { host: !!h && h.token === hostToken, token: h && h.token, pref: h ? h.pref : "auto" },
     players: humans.filter(connected).map(x => ({ name: x.name, host: x.token === hostToken, pref: x.pref })),
     addresses: lanAddresses().map(ip => `http://${ip}:${PORT}${BASE}`),
@@ -859,6 +859,10 @@ function onMessage(ws, text) {
     if (hu) {
       if (hu.ws && hu.ws !== ws && hu.ws.open) { const old = hu.ws; old.human = null; old.close(); }
     } else {
+      if (humans.filter(connected).length >= MAX_PLAYERS) {
+        ws.send(JSON.stringify({ t: "cheia", msg: `Sala cheia: o limite é de ${MAX_PLAYERS} jogadores.` }));
+        return ws.close();
+      }
       hu = { token: crypto.randomUUID(), pref: "auto", pid: 0 };
       humans.push(hu);
     }
@@ -1079,7 +1083,8 @@ function tick(dt) {
 }
 
 let last = clock(), acc = 0, snapAcc = 0;
-setInterval(() => {
+const timers = [];
+timers.push(setInterval(() => {
   const now = clock();
   const real = Math.min(0.25, now - last);
   last = now;
@@ -1096,15 +1101,15 @@ setInterval(() => {
   if (anyHuman) lastNoHumans = 0;
   else if (!lastNoHumans) lastNoHumans = now;
   else if (now - lastNoHumans > 30) { phase = "lobby"; G = null; lastNoHumans = 0; broadcastLobby(); console.log("Sem jogadores: partida encerrada"); }
-}, 1000 / 120);
+}, 1000 / 120));
 
 // limpa quem saiu há tempo
-setInterval(() => {
+timers.push(setInterval(() => {
   const before = humans.length;
   for (let i = humans.length - 1; i >= 0; i--)
     if (!connected(humans[i]) && Date.now() - humans[i].lastSeen > 60000) humans.splice(i, 1);
   if (humans.length !== before) broadcastLobby();
-}, 5000);
+}, 5000));
 
 /* ---------- HTTP ---------- */
 
@@ -1113,10 +1118,28 @@ const FILES = {
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/shared.js": ["shared.js", "text/javascript; charset=utf-8"],
   "/render.js": ["render.js", "text/javascript; charset=utf-8"],
+  "/armas.js": ["armas.js", "text/javascript; charset=utf-8"],
+  "/icones-extra.js": ["icones-extra.js", "text/javascript; charset=utf-8"],
 };
+const UI_TIPOS = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8" };
+const UI_DIR = path.join(__dirname, "../ui");
+
+// Rodando sozinho (node ofensiva/server.js) o kit /ui/ vem daqui; dentro do hub quem serve é o hub.
+function serveUi(req, res, pathname) {
+  const rel = decodeURIComponent(pathname.slice(4));
+  const file = path.join(UI_DIR, rel);
+  const tipo = UI_TIPOS[path.extname(file)];
+  if (req.method !== "GET" || !tipo || !file.startsWith(UI_DIR + path.sep) || rel.includes("..")) { res.writeHead(404); return res.end("Não encontrado"); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Não encontrado"); }
+    res.writeHead(200, { "Content-Type": tipo, "Cache-Control": "no-cache" });
+    res.end(data);
+  });
+}
 
 function handle(req, res, pathname) {
   if (pathname === undefined) pathname = new URL(req.url, "http://x").pathname;
+  if (pathname.startsWith("/ui/")) return serveUi(req, res, pathname);
   const f = FILES[pathname];
   if (!f || req.method !== "GET") { res.writeHead(404); return res.end("Não encontrado"); }
   fs.readFile(path.join(__dirname, f[0]), (err, data) => {
@@ -1143,14 +1166,30 @@ function upgrade(req, socket, head, pathname) {
 module.exports = {
   handle, upgrade, lanAddresses,
   _debug: { get G() { return G; } }, // usado só pelos testes
-  configure({ port, base } = {}) { if (port) PORT = port; if (base) BASE = base; },
+  configure({ port, base, max } = {}) {
+    if (port) PORT = port;
+    if (base) BASE = base;
+    if (Number.isInteger(max) && max >= 2 && max <= 16) MAX_PLAYERS = max;
+  },
+  // Usado pela lista de salas do hub.
+  info() {
+    return {
+      jogadores: humans.filter(connected).length,
+      conectados: sockets.size,
+      fase: phase === "play" ? "jogando" : phase === "over" ? "fim" : "espera",
+    };
+  },
+  destruir() {
+    timers.forEach(clearInterval);
+    for (const ws of [...sockets]) ws.close();
+  },
 };
 
 if (require.main === module) {
   const server = http.createServer((req, res) => handle(req, res));
   server.on("upgrade", (req, socket, head) => upgrade(req, socket, head));
   server.listen(PORT, "0.0.0.0", () => {
-    console.log("🎯 Ofensiva rodando!");
+    console.log("Ofensiva rodando!");
     console.log("Abra no navegador (mesma rede Wi-Fi):");
     console.log(`  http://localhost:${PORT}`);
     lanAddresses().forEach(ip => console.log(`  http://${ip}:${PORT}`));

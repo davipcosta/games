@@ -177,7 +177,7 @@ function startRound() {
     spawnPickup(k < 2 ? "pistola" : pick(starters), blocked ? sf.x + sf.w / 2 - 11 : px, sf.y - 14, false);
   }
   spawnPickup(pick(DROP_TABLE.slice(0, 8)), rr(80, W - 80), -40, true);
-  game.banner = { text: `RODADA ${game.round}`, sub: MAPS[game.mapIdx].nome, t: 0, dur: 1.6 };
+  game.banner = { kind: "rodada", text: `RODADA ${game.round}`, sub: MAPS[game.mapIdx].nome, t: 0, dur: 1.6 };
   emit("novaRodada");
   emit("s", "luta");
 }
@@ -253,7 +253,6 @@ function hurt(f, dmg, by, kx, ky, cause, hy) {
   if (f.hp <= 0) kill(f, by, cause);
 }
 
-const ICON = { pistola: "🔫", smg: "🔫", escopeta: "🔫", rifle: "🎯", bazuca: "🚀", explosao: "💥", granada: "💣", soco: "👊", facao: "🔪", queda: "⬇", barril: "🛢" };
 function kill(f, by, cause) {
   if (!f.alive) return;
   f.alive = false; f.hp = 0; f.deadT = 0;
@@ -267,15 +266,16 @@ function kill(f, by, cause) {
   game.stats.causes[cause] = (game.stats.causes[cause] || 0) + 1;
   if (by && by !== f) {
     game.kills[by.id]++;
-    addFeed(`${by.name} ${ICON[cause] || "☠"} ${f.name}`, by.look.shirt, f.look.shirt);
-  } else if (cause === "queda") addFeed(`${f.name} caiu do mapa`, null, f.look.shirt);
-  else if (cause === "subita") addFeed(`${f.name} não resistiu`, null, f.look.shirt);
-  else addFeed(`${f.name} se explodiu`, null, f.look.shirt);
+    addFeed(`${by.name} abateu ${f.name}`, by.look.shirt, f.look.shirt, cause, by.name, f.name);
+  } else if (cause === "queda") addFeed(`${f.name} caiu do mapa`, null, f.look.shirt, "queda", "", f.name);
+  else if (cause === "subita") addFeed(`${f.name} não resistiu`, null, f.look.shirt, "subita", "", f.name);
+  else addFeed(`${f.name} se explodiu`, null, f.look.shirt, "auto", "", f.name);
   const alive = game.fighters.filter(x => x.alive).length;
   if (alive <= 1) game.slowmo = 1.1;
 }
-function addFeed(text, ca, cb) {
-  game.feed.unshift({ text, ca, cb, t: 0 });
+// Feed de abates: texto neutro (sem ícones) + dados para quem desenha (c = causa, k = quem abateu, v = vítima).
+function addFeed(text, ca, cb, c = "", k = "", v = "") {
+  game.feed.unshift({ text, ca, cb, c, k, v, t: 0 });
   if (game.feed.length > 5) game.feed.pop();
 }
 
@@ -828,7 +828,7 @@ function step(dt) {
     }
     if (game.roundT > 100 && !game.suddenDeath) {
       game.suddenDeath = true;
-      game.banner = { text: "MORTE SÚBITA", sub: "a vida de todos está caindo", t: 0, dur: 2 };
+      game.banner = { kind: "subita", text: "MORTE SÚBITA", sub: "a vida de todos está caindo", t: 0, dur: 2 };
     }
   }
   for (const e of game.feed) e.t += dt;
@@ -848,8 +848,8 @@ function roundFlow(real) {
     const w = alive.length === 1 ? alive[0] : null;
     if (w) game.scores[w.id]++;
     game.stats.rounds.push([game.mapIdx, Math.round(game.roundT)]);
-    game.banner = w ? { text: `${w.name.toUpperCase()} VENCEU A RODADA`, sub: "", color: w.look.shirt, t: 0, dur: 2.6 }
-                    : { text: "EMPATE!", sub: "ninguém sobrou", t: 0, dur: 2.6 };
+    game.banner = w ? { kind: "vitoria", text: `${w.name.toUpperCase()} VENCEU A RODADA`, sub: "", color: w.look.shirt, t: 0, dur: 2.6 }
+                    : { kind: "empate", text: "EMPATE!", sub: "ninguém sobrou", t: 0, dur: 2.6 };
     emit("s", "rodada");
   }
   if (e.t > 3.6) {

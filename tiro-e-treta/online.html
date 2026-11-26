@@ -3,137 +3,382 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090d">
 <title>Tiro & Treta Online</title>
+<link rel="stylesheet" href="/ui/ui.css">
 <style>
   :root {
-    --bg: #07080b; --panel: #151922; --panel-2: #1c2230; --line: #2b3242;
-    --text: #e9edf5; --muted: #8d97ab; --accent: #ff5a3c; --ok: #3ccf91;
+    --ui-acento: #ff5a3c; --ui-acento-2: #ffc24b; --ui-acento-texto: #fff;
+    --ui-fundo: #08090d; --ui-painel: #12151d; --ui-painel-2: #1a1e29; --ui-painel-3: #232939;
+    --ui-linha: #272d3c; --ui-linha-forte: #363e54; --ui-suave: #939db2;
+    --tt-amarelo: #ffc24b;
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; background: #000; touch-action: none; }
-  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    padding: 16px; overflow: auto; background: rgba(4, 5, 8, .55); z-index: 5; }
+  html, body { height: 100%; overflow: hidden; }
+  body.ui { background: #000; overscroll-behavior: none; }
   .hidden { display: none !important; }
-  .panel { background: rgba(21, 25, 34, .95); border: 1px solid var(--line); border-radius: 16px;
-    padding: 22px 24px; width: min(860px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  .panel.small { width: min(440px, 100%); text-align: center; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  h1 { margin: 0; font-size: clamp(1.7rem, 4.5vw, 2.5rem); font-weight: 900; line-height: 1; }
-  h1 .amp { color: var(--accent); }
-  h1 small { font-size: .45em; color: var(--ok); vertical-align: middle; margin-left: 6px; letter-spacing: .08em; }
-  h2 { margin: 18px 0 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-  a.back { color: var(--muted); text-decoration: none; font-weight: 600; font-size: .9rem; white-space: nowrap; }
-  a.back:hover { color: var(--text); }
-  .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  @media (max-width: 700px) { .seats { grid-template-columns: repeat(2, 1fr); } }
-  .seat { border: 2px solid var(--line); border-top: 6px solid var(--c); border-radius: 10px; padding: 10px 12px;
-    background: var(--panel-2); min-height: 64px; }
-  .seat .who { font-weight: 800; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .seat .tag { font-size: .78rem; color: var(--muted); margin-top: 3px; }
-  .seat.me { box-shadow: 0 0 0 2px var(--c); }
-  .seat.empty .who { color: var(--muted); font-weight: 600; }
-  .seat.off { opacity: .5; }
-  input, select { width: 100%; padding: 8px 10px; border-radius: 8px; background: #0f131b; color: var(--text);
-    border: 1px solid var(--line); font: inherit; font-size: .95rem; }
-  select:disabled { opacity: .7; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .row > label { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
-  .actions { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
-  .msg { color: #ff8b78; font-size: .9rem; margin-right: auto; }
-  .wait { color: var(--muted); margin-right: auto; font-size: .95rem; }
-  button { font: inherit; font-weight: 800; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--panel-2); color: var(--text); padding: 10px 18px; cursor: pointer; }
-  button:hover { border-color: var(--muted); }
-  button.go { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 1.05rem; padding: 11px 26px; }
-  .invite { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .9rem; color: var(--muted); }
-  .invite b { color: var(--ok); font-family: ui-monospace, monospace; user-select: all; }
-  .tip { color: var(--muted); font-size: .85rem; margin: 10px 0 0; line-height: 1.6; }
-  kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 5px; border-radius: 5px;
-    background: #0f131b; border: 1px solid var(--line); border-bottom-width: 2px; font: 600 .8rem ui-monospace, monospace; }
-  .board { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: .95rem; }
-  .board td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-  .board td:nth-child(3), .board td:nth-child(4) { text-align: right; }
-  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
-  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-  .big { font-size: 1.8rem; font-weight: 900; margin: 4px 0 2px; }
-  #status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6;
-    background: rgba(8,10,14,.85); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: .85rem; font-weight: 600; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(90% 70% at 50% 40%, #11131a, #000); }
+  canvas#c { display: block; background: #000; touch-action: none; }
+
+  /* ---------- telas sobre o jogo ---------- */
+  .tela { position: fixed; inset: 0; z-index: 5; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column;
+    background:
+      radial-gradient(130% 90% at 50% 10%, rgb(8 9 13 / .25), rgb(8 9 13 / .86) 72%),
+      linear-gradient(rgb(6 7 10 / .45), rgb(6 7 10 / .8)); }
+  .tela::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background: repeating-linear-gradient(0deg, rgb(255 255 255 / .018) 0 1px, transparent 1px 3px); }
+  .miolo { width: min(1180px, 100%); margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); flex: 1 0 auto; }
+
+  /* topo */
+  .topo { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "voltar marca dir"; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .voltar { grid-area: voltar; justify-self: start; }
+  .marca { grid-area: marca; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .topo-dir { grid-area: dir; justify-self: end; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .logo { margin: 0; font: 800 clamp(2rem, 4.8vw, 3.2rem)/.9 var(--ui-fonte-titulo); letter-spacing: -.01em; color: #fff;
+    transform: skewX(-9deg); white-space: nowrap; user-select: none;
+    text-shadow: 1px 1px 0 #d4492b, 2px 2px 0 #c23d22, 3px 3px 0 #a5321b, 4px 4px 0 #862814, 5px 5px 0 #661d0d, 9px 12px 22px rgb(0 0 0 / .7); }
+  .logo .e { color: var(--tt-amarelo); }
+  .marca .ui-selo { transform: skewX(-9deg); letter-spacing: .32em; padding: 3px 8px 3px 11px; }
+  .sala-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border-radius: 10px; min-width: 0;
+    background: rgb(10 12 17 / .7); border: 1px solid var(--ui-linha); font-size: .82rem; color: var(--ui-suave); }
+  .sala-chip b { font: 800 .95rem var(--ui-fonte-mono); color: #fff; letter-spacing: .12em; }
+  .sala-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16ch; }
+
+  /* lutadores */
+  .secao-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
+  .secao-cab h2 { margin: 2px 0 0; }
+  .lugares { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 14px; perspective: 1200px; }
+  .lugar { transform-style: preserve-3d; transform: rotateY(var(--ry, 0deg)); transition: transform .6s var(--ui-curva); }
+  .lugar-in { position: relative; height: clamp(220px, 36vh, 310px); border-radius: 18px; overflow: hidden; isolation: isolate;
+    background:
+      radial-gradient(120% 60% at 50% 100%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, #11141b), #0b0d12 62%);
+    border: 1px solid color-mix(in srgb, var(--c) 32%, var(--ui-linha));
+    box-shadow: 0 26px 50px -26px rgb(0 0 0 / .95), inset 0 1px 0 rgb(255 255 255 / .07); }
+  .lugar-in::before { content: ""; position: absolute; inset: 0; z-index: -1;
+    background: repeating-linear-gradient(-55deg, transparent 0 16px, rgb(255 255 255 / .022) 16px 32px); }
+  .lugar-num { position: absolute; top: -2px; right: 12px; z-index: -1; font: 800 5rem/1 var(--ui-fonte-titulo); transform: skewX(-9deg);
+    color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--c) 45%, transparent); }
+  .lugar-topo { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 5px; z-index: 2; }
+  .lugar-topo .ui-selo { background: rgb(8 9 13 / .72); }
+  canvas.lugar-cv { position: absolute; left: 0; right: 0; top: 18px; width: 100%; height: calc(100% - 82px); display: block; }
+  .lugar-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px 14px; z-index: 2;
+    background: linear-gradient(transparent, rgb(0 0 0 / .6) 40%); }
+  .lugar-nome { font: 800 1.2rem/1.1 var(--ui-fonte-titulo); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lugar-sub { font-size: .8rem; color: var(--ui-suave); margin-top: 2px; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lugar-faixa { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c); z-index: 3; }
+  .lugar.eu .lugar-in { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 0 46px -10px var(--c), 0 26px 50px -26px #000; }
+  .lugar.vago .lugar-in { background: linear-gradient(180deg, #0f1218, #0a0c10); border-style: dashed; border-color: var(--ui-linha-forte); }
+  .lugar.vago .lugar-faixa { opacity: .25; }
+  .lugar.vago .lugar-nome { color: var(--ui-suave); }
+  .lugar.off .lugar-in { filter: grayscale(.75) brightness(.8); }
+
+  /* painéis */
+  .grade { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; margin-top: 16px; align-items: start; }
+  .coluna { display: grid; gap: 14px; }
+  .bloco { padding: 16px 18px; }
+  .bloco-tit { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 1.05rem var(--ui-fonte-titulo); }
+  .bloco-tit .ui-ic { color: var(--ui-acento); }
+  .campo { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .campo .ui-segmentos { display: flex; }
+  .campo .ui-segmentos > button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-top: 14px; }
+  .travado .ui-segmentos > button:disabled, .travado .mapa:disabled { cursor: default; }
+  .travado .ui-segmentos > button:disabled:not([aria-pressed="true"]) { opacity: .5; }
+  .ui-segmentos > button:disabled:hover { background: transparent; color: var(--ui-suave); }
+  .ui-segmentos > button[aria-pressed="true"]:disabled:hover { background: var(--ui-acento); color: var(--ui-acento-texto); }
+  .ui-select:disabled { opacity: .7; cursor: default; }
+
+  .mapas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .mapa { position: relative; aspect-ratio: 16 / 9; padding: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: #000;
+    border: 2px solid var(--ui-linha); transition: border-color .15s, box-shadow .15s, transform .2s var(--ui-curva); }
+  .mapa canvas { width: 100%; height: 100%; display: block; transition: transform .35s var(--ui-curva); }
+  .mapa:not(:disabled):hover canvas { transform: scale(1.07); }
+  .mapa:not(:disabled):hover { border-color: var(--ui-linha-forte); }
+  .mapa > span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 5px; text-align: left; color: #fff;
+    font: 700 .74rem/1.1 var(--ui-fonte-texto); background: linear-gradient(transparent, rgb(0 0 0 / .85)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mapa[aria-pressed="true"] { border-color: var(--ui-acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-acento) 30%, transparent); }
+  .mapa > i { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 50%; display: none; place-items: center;
+    background: var(--ui-acento); color: #fff; }
+  .mapa[aria-pressed="true"] > i { display: grid; }
+
+  .convite { display: grid; gap: 8px; margin-top: 10px; }
+  .convite-linha { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--ui-painel-2); border: 1px solid var(--ui-linha); min-width: 0; }
+  .convite-linha code { flex: 1; min-width: 0; font: 600 .84rem var(--ui-fonte-mono); color: var(--ui-ok); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .convite-linha > .ui-ic { color: var(--ui-suave); }
+
+  .ctrl-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 7px; }
+  .ctrl-lista li { display: grid; grid-template-columns: minmax(118px, auto) 1fr; align-items: center; gap: 10px; font-size: .88rem; }
+  .ctrl-lista .teclas { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--ui-suave); font-size: .75rem; }
+  .ctrl-lista .acao { display: flex; align-items: center; gap: 7px; color: var(--ui-texto); }
+  .ctrl-lista .acao .ui-ic { color: var(--ui-acento); }
+  .ctrl-lista small { color: var(--ui-suave); }
+  .ctrl-nota { margin: 10px 0 0; font-size: .8rem; color: var(--ui-suave); display: flex; gap: 8px; align-items: flex-start; }
+  .ctrl-nota .ui-ic { flex: none; margin-top: 1px; }
+
+  /* barra de ação */
+  .barra { position: sticky; bottom: 0; z-index: 4; margin-top: auto;
+    padding: 26px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    background: linear-gradient(rgb(6 7 10 / 0), rgb(6 7 10 / .94) 45%); }
+  .barra-in { width: min(1144px, 100%); margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .barra-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .barra-txt .wait { color: var(--ui-texto); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .barra-txt .msg { color: #ff8b78; font-weight: 700; font-size: .88rem; }
+  .barra-txt .msg:empty { display: none; }
+  #start { min-width: 210px; font: 800 1.2rem var(--ui-fonte-titulo); letter-spacing: .02em; min-height: 58px;
+    box-shadow: 0 4px 0 var(--b-base), 0 10px 30px -8px color-mix(in srgb, var(--ui-acento) 70%, transparent); }
+  #start .ui-ic { width: 24px; height: 24px; }
+
+  /* fim de partida */
+  .fim { width: min(720px, 100%); margin: auto; padding: 22px max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); text-align: center; }
+  .fim-titulo { margin: 6px 0 4px; font: 800 clamp(1.8rem, 5vw, 2.8rem)/1.05 var(--ui-fonte-titulo); transform: skewX(-6deg);
+    text-shadow: 0 3px 0 rgb(0 0 0 / .5), 0 10px 30px rgb(0 0 0 / .6); }
+  .podio { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 6px auto 0; max-width: 560px; }
+  .degrau { --h: 70px; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
+  .degrau.d1 { --h: 108px; }
+  .degrau.d2 { --h: 78px; }
+  .degrau.d3 { --h: 56px; }
+  .degrau canvas { width: 100%; height: clamp(130px, 24vh, 190px); display: block; }
+  .degrau.d1 canvas { height: clamp(150px, 28vh, 220px); }
+  .degrau-nome { font: 800 1rem var(--ui-fonte-titulo); color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 4px 8px; }
+  .degrau-bloco { position: relative; height: var(--h); border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 55%, #1a1e29), color-mix(in srgb, var(--c) 18%, #0b0d12));
+    border: 1px solid color-mix(in srgb, var(--c) 60%, #000); border-bottom: 0;
+    display: grid; place-items: center; font: 800 2.4rem/1 var(--ui-fonte-titulo); color: rgb(255 255 255 / .9); text-shadow: 0 3px 0 rgb(0 0 0 / .35); }
+  .degrau-bloco::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, #fff), color-mix(in srgb, var(--c) 80%, #fff));
+    transform: perspective(120px) rotateX(55deg); transform-origin: bottom; border-radius: 3px 3px 0 0; }
+  .degrau.d1 .degrau-bloco span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .placar { list-style: none; margin: 0 auto; padding: 14px; display: grid; gap: 6px; max-width: 560px; border-radius: 0 0 16px 16px;
+    background: rgb(14 16 22 / .9); border: 1px solid var(--ui-linha); border-top: 3px solid var(--ui-acento); text-align: left; }
+  .placar li { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--ui-painel-2); }
+  .placar .pos { font: 800 1rem var(--ui-fonte-titulo); color: var(--ui-suave); text-align: center; }
+  .placar .quem { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 700; }
+  .placar .quem b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .placar .num { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 44px; justify-content: flex-end; }
+  .placar .num .ui-ic { color: var(--ui-suave); }
+  .placar .num.v .ui-ic { color: var(--tt-amarelo); }
+  .placar li.eu { box-shadow: inset 0 0 0 1.5px var(--c); }
+  .fim-acoes { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .fim-espera { margin: 18px 0 0; color: var(--ui-suave); display: inline-flex; gap: 8px; align-items: center; }
+
+  /* estado da conexão */
+  #status { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; font-size: .85rem; font-weight: 700;
+    background: rgb(9 11 16 / .92); border: 1px solid color-mix(in srgb, var(--ui-perigo) 50%, var(--ui-linha)); box-shadow: var(--ui-sombra); }
+  #status .ui-ic { color: var(--ui-perigo); }
+
   /* controles de toque */
   #touch { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
-  #touch .pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+  #touch .pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; }
   #touch .left { left: max(14px, env(safe-area-inset-left)); }
   #touch .right { right: max(14px, env(safe-area-inset-right)); }
-  #touch button { pointer-events: auto; width: 64px; height: 64px; border-radius: 50%; padding: 0; font-size: 1.3rem;
-    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.28); color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
-  #touch button.on { background: rgba(255,90,60,.55); border-color: var(--accent); }
-  #touch button small { display: block; font-size: .6rem; font-weight: 700; margin-top: -2px; }
-  #touch .col { display: flex; flex-direction: column; gap: 10px; }
+  #touch .col { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  #touch button { pointer-events: auto; width: 62px; height: 62px; border-radius: 50%; padding: 0; display: grid; place-items: center; align-content: center; gap: 1px;
+    color: #fff; background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / .22), rgb(255 255 255 / .07));
+    border: 1.5px solid rgb(255 255 255 / .3); box-shadow: 0 4px 0 rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .2);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; font: 700 .58rem var(--ui-fonte-texto); letter-spacing: .04em; text-transform: uppercase; }
+  #touch button .ui-ic { width: 26px; height: 26px; }
+  #touch button.on { transform: translateY(3px); box-shadow: 0 1px 0 rgb(0 0 0 / .35); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ui-acento) 90%, #fff), var(--ui-acento)); border-color: var(--ui-acento); }
+  #touch button.tiro { width: 78px; height: 78px; background: radial-gradient(circle at 35% 30%, rgb(255 90 60 / .55), rgb(255 90 60 / .22)); border-color: rgb(255 120 90 / .7); }
+  #touch button.tiro .ui-ic { width: 32px; height: 32px; }
+  #girar { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6;
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 99px; font-weight: 700; font-size: .88rem; white-space: nowrap;
+    background: rgb(9 11 16 / .9); border: 1px solid var(--ui-linha-forte); box-shadow: var(--ui-sombra); pointer-events: none; }
+  #girar .ui-ic { color: var(--tt-amarelo); animation: tt-gira 2.4s var(--ui-curva) infinite; }
+  @keyframes tt-gira { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+  /* ---------- responsivo ---------- */
+  @media (max-width: 1000px) {
+    .grade { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    .lugares { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .lugar { --ry: 0deg !important; }
+    .lugar-in { height: 214px; }
+    .lugar-num { font-size: 3.8rem; }
+    .opcoes { grid-template-columns: 1fr; }
+    .mapas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .topo { grid-template-columns: auto 1fr; grid-template-areas: "voltar dir" "marca marca"; row-gap: 12px; }
+    .miolo { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+    .bloco { padding: 14px; }
+    .barra-in { gap: 10px; }
+    #start { min-width: 0; padding: 0 18px; font-size: 1.08rem; }
+    .barra-txt .wait { font-size: .84rem; }
+    .ctrl-lista li { grid-template-columns: 1fr; gap: 4px; }
+    .placar li { gap: 8px; padding: 8px; }
+  }
+  /* celular deitado: pouca altura */
+  @media (max-height: 500px) and (min-width: 561px) {
+    .topo { margin-bottom: 8px; }
+    .logo { font-size: 1.7rem; }
+    .marca { flex-direction: row; gap: 10px; }
+    .lugares { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 10px; }
+    .lugar { --ry: 0deg !important; }
+    .lugar-in { height: 178px; }
+    .lugar-num { font-size: 3.4rem; }
+    .lugar-nome { font-size: 1rem; }
+    canvas.lugar-cv { height: calc(100% - 70px); }
+    .lugar-info { padding: 8px 10px 10px; }
+    .grade { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+    .opcoes { grid-template-columns: 1fr; }
+    .barra { padding-top: 16px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    #start { min-height: 48px; }
+    .fim { padding-top: 10px; }
+    .podio .degrau canvas { height: 110px; }
+    .podio .degrau.d1 canvas { height: 130px; }
+    .degrau.d1 { --h: 64px; } .degrau.d2 { --h: 46px; } .degrau.d3 { --h: 34px; }
+    .degrau-bloco { font-size: 1.6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #girar .ui-ic { animation: none; }
+  }
 </style>
 </head>
-<body>
+<body class="ui">
 <div id="wrap"><canvas id="c"></canvas></div>
-<div id="status" class="hidden"></div>
+<div id="status" class="hidden" role="status"><i data-icone="wifi-off"></i><span></span></div>
 
-<div class="overlay" id="lobby">
-  <div class="panel">
-    <div class="top">
-      <h1>Tiro <span class="amp">&amp;</span> Treta <small>ONLINE</small></h1>
-      <a class="back" href="../../index.html">← Hub</a>
-    </div>
-    <h2>Seu nome</h2>
-    <input id="name" maxlength="12" placeholder="Como te chamam?" autocomplete="off">
-    <h2>Lutadores <span id="specs" style="text-transform:none;letter-spacing:0"></span></h2>
-    <div class="seats" id="seats"></div>
-    <h2>Partida <span id="hostNote" style="text-transform:none;letter-spacing:0"></span></h2>
-    <div class="row">
-      <label>Bots <select id="bots"><option value="0">Nenhum</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-      <label>Dificuldade dos bots <select id="diff"><option value="facil">Fácil</option><option value="medio">Médio</option><option value="dificil">Difícil</option></select></label>
-      <label>Mapa <select id="map"></select></label>
-      <label>Vitórias <select id="target"><option>1</option><option>2</option><option>3</option><option>5</option><option>7</option></select></label>
-      <label>Armas do céu <select id="drops"><option value="0.6">Poucas</option><option value="1">Normal</option><option value="1.8">Chuva</option></select></label>
-    </div>
-    <h2>Chame a galera</h2>
-    <div class="invite" id="invite">Conectando…</div>
-    <p class="tip"><b>Mouse:</b> mira com o cursor · clique esquerdo atira · direito soco/pegar · meio granada.<br>
-      Teclado: mover <kbd>A</kbd><kbd>D</kbd> ou <kbd>←</kbd><kbd>→</kbd> · pular <kbd>W</kbd>/<kbd>↑</kbd> · agachar / descer da plataforma (segure) <kbd>S</kbd>/<kbd>↓</kbd> ·
-      atirar <kbd>F</kbd>/<kbd>K</kbd> · soco/pegar <kbd>G</kbd>/<kbd>L</kbd> · granada <kbd>H</kbd>/<kbd>Ç</kbd>. Controle também funciona.
-      No celular aparecem botões na tela (deite o aparelho). <kbd>M</kbd> liga/desliga o som.</p>
-    <div class="actions">
-      <span class="msg" id="msg"></span>
-      <span class="wait" id="waitNote"></span>
-      <button class="go" id="start">Lutar!</button>
+<!-- ═══════════════ Lobby ═══════════════ -->
+<div class="tela" id="lobby">
+  <div class="miolo">
+    <header class="topo">
+      <a class="ui-btn ui-btn--fantasma ui-btn--p voltar" href="../../"><i data-icone="arrow-left"></i>Salas</a>
+      <div class="marca">
+        <h1 class="logo" aria-label="Tiro e Treta">TIRO <span class="e">&amp;</span> TRETA</h1>
+        <span class="ui-selo ui-selo--cheio">ONLINE</span>
+      </div>
+      <div class="topo-dir">
+        <span class="sala-chip" data-dica="Código da sala"><i data-icone="hash"></i><b id="codigo">----</b><span id="salaNome"></span></span>
+        <button class="ui-btn ui-btn--icone ui-btn--p" id="som" type="button" aria-label="Som ligado (M)" data-dica="Som (M)"><i data-icone="volume-2"></i></button>
+      </div>
+    </header>
+
+    <section aria-labelledby="titLut">
+      <div class="secao-cab">
+        <div><div class="ui-sobretitulo">Lutadores</div><h2 class="ui-titulo ui-titulo--m" id="titLut">Quem entra na treta</h2></div>
+        <span class="ui-selo ui-selo--info hidden" id="specs"></span>
+      </div>
+      <div class="lugares" id="seats"></div>
+    </section>
+
+    <div class="grade">
+      <section class="ui-painel bloco" id="opcoes" aria-labelledby="titPart">
+        <div class="ui-cabecalho" style="margin-bottom:12px">
+          <h2 class="bloco-tit" id="titPart"><i data-icone="sliders-horizontal"></i>Partida</h2>
+          <span class="ui-selo" id="hostNote"></span>
+        </div>
+        <div class="campo"><span class="ui-rotulo" id="rotMapa">Mapa</span><div class="mapas" id="mapas" role="group" aria-labelledby="rotMapa"></div></div>
+        <div class="opcoes">
+          <div class="campo"><span class="ui-rotulo" id="rotBots">Bots</span><div class="ui-segmentos" data-cfg="bots" role="group" aria-labelledby="rotBots"></div></div>
+          <div class="campo"><span class="ui-rotulo" id="rotDiff">Dificuldade dos bots</span><div class="ui-segmentos" data-cfg="diff" role="group" aria-labelledby="rotDiff"></div></div>
+          <div class="campo"><span class="ui-rotulo" id="rotTarget">Vitórias para levar a partida</span><div class="ui-segmentos" data-cfg="target" role="group" aria-labelledby="rotTarget"></div></div>
+          <label class="campo"><span class="ui-rotulo">Armas caindo do céu</span>
+            <select class="ui-select" id="drops"><option value="0.6">Poucas</option><option value="1">Normal</option><option value="1.8">Chuva de armas</option></select></label>
+        </div>
+      </section>
+
+      <div class="coluna">
+        <section class="ui-painel bloco" aria-labelledby="titVoce">
+          <label class="campo" style="margin-bottom:14px"><span class="ui-rotulo" id="titVoce">Seu nome de lutador</span>
+            <span class="ui-input-icone"><i data-icone="user"></i><input class="ui-input" id="name" maxlength="12" placeholder="Como te chamam?" autocomplete="off" spellcheck="false"></span></label>
+          <h2 class="bloco-tit"><i data-icone="share-2"></i>Chame a galera</h2>
+          <div class="convite" id="invite"><span class="ui-sub">Conectando…</span></div>
+        </section>
+
+        <section class="ui-painel bloco" aria-labelledby="titCtrl">
+          <div class="ui-cabecalho" style="margin-bottom:10px"><h2 class="bloco-tit" id="titCtrl"><i data-icone="gamepad-2"></i>Controles</h2></div>
+          <div class="ui-abas" role="tablist" id="abasCtrl">
+            <button role="tab" data-aba="teclado" aria-selected="true"><i data-icone="keyboard"></i>Teclado</button>
+            <button role="tab" data-aba="mouse" aria-selected="false"><i data-icone="mouse"></i>Mouse</button>
+            <button role="tab" data-aba="controle" aria-selected="false"><i data-icone="gamepad-2"></i>Controle</button>
+            <button role="tab" data-aba="toque" aria-selected="false"><i data-icone="smartphone"></i>Celular</button>
+          </div>
+          <div data-painel="teclado" role="tabpanel">
+            <ul class="ctrl-lista">
+              <li><span class="teclas"><kbd class="ui-kbd">A</kbd><kbd class="ui-kbd">D</kbd> ou <kbd class="ui-kbd">&larr;</kbd><kbd class="ui-kbd">&rarr;</kbd></span><span class="acao"><i data-icone="footprints"></i>Andar</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">W</kbd><kbd class="ui-kbd">&uarr;</kbd><kbd class="ui-kbd">Espaço</kbd></span><span class="acao"><i data-icone="arrow-big-up"></i>Pular</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">S</kbd><kbd class="ui-kbd">&darr;</kbd></span><span class="acao"><i data-icone="arrow-down-to-line"></i><span>Agachar <small>· segure para descer da plataforma</small></span></span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">F</kbd><kbd class="ui-kbd">J</kbd><kbd class="ui-kbd">K</kbd></span><span class="acao"><i data-icone="crosshair"></i>Atirar</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">G</kbd><kbd class="ui-kbd">L</kbd></span><span class="acao"><i data-icone="grab"></i>Soco / pegar arma</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">H</kbd><kbd class="ui-kbd">Ç</kbd></span><span class="acao"><i data-icone="bomb"></i>Granada</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">M</kbd></span><span class="acao"><i data-icone="volume-2"></i>Liga / desliga o som</span></li>
+            </ul>
+          </div>
+          <div data-painel="mouse" role="tabpanel" hidden>
+            <ul class="ctrl-lista">
+              <li><span class="teclas">Mover o cursor</span><span class="acao"><i data-icone="crosshair"></i>Mirar em qualquer direção</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">Botão esquerdo</kbd></span><span class="acao"><i data-icone="mouse-pointer-click"></i>Atirar</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">Botão direito</kbd></span><span class="acao"><i data-icone="grab"></i>Soco / pegar arma</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">Rodinha</kbd></span><span class="acao"><i data-icone="bomb"></i>Granada na mira</span></li>
+            </ul>
+            <p class="ctrl-nota"><i data-icone="info"></i>Use junto com o teclado para andar e pular.</p>
+          </div>
+          <div data-painel="controle" role="tabpanel" hidden>
+            <ul class="ctrl-lista">
+              <li><span class="teclas">Analógico esq. / direcional</span><span class="acao"><i data-icone="footprints"></i>Andar e agachar</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">A</kbd></span><span class="acao"><i data-icone="arrow-big-up"></i>Pular</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">X</kbd><kbd class="ui-kbd">RB</kbd><kbd class="ui-kbd">RT</kbd></span><span class="acao"><i data-icone="crosshair"></i>Atirar</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">B</kbd></span><span class="acao"><i data-icone="grab"></i>Soco / pegar arma</span></li>
+              <li><span class="teclas"><kbd class="ui-kbd">Y</kbd><kbd class="ui-kbd">LB</kbd><kbd class="ui-kbd">LT</kbd></span><span class="acao"><i data-icone="bomb"></i>Granada</span></li>
+              <li><span class="teclas">Analógico direito</span><span class="acao"><i data-icone="target"></i>Mirar</span></li>
+            </ul>
+          </div>
+          <div data-painel="toque" role="tabpanel" hidden>
+            <ul class="ctrl-lista">
+              <li><span class="teclas">Botões à esquerda</span><span class="acao"><i data-icone="arrow-big-left"></i>Andar e agachar</span></li>
+              <li><span class="teclas">Botão grande</span><span class="acao"><i data-icone="crosshair"></i>Atirar</span></li>
+              <li><span class="teclas">Botões à direita</span><span class="acao"><i data-icone="arrow-big-up"></i>Pular, soco e granada</span></li>
+            </ul>
+            <p class="ctrl-nota"><i data-icone="smartphone"></i>Deite o aparelho: os botões aparecem na tela durante a luta.</p>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
+
+  <footer class="barra">
+    <div class="barra-in">
+      <div class="barra-txt"><span class="wait" id="waitNote"></span><span class="msg" id="msg" role="alert"></span></div>
+      <button class="ui-btn ui-btn--pri ui-btn--g" id="start" type="button"><i data-icone="swords"></i>Lutar!</button>
+    </div>
+  </footer>
 </div>
 
-<div class="overlay hidden" id="over">
-  <div class="panel small">
-    <div style="color:var(--muted);font-weight:700">FIM DE PARTIDA</div>
-    <div class="big" id="overTitle"></div>
-    <table class="board" id="overBoard"></table>
-    <div class="stack" id="overHost">
-      <button class="go" id="again">Revanche</button>
-      <button id="toLobby">Voltar ao lobby</button>
+<!-- ═══════════════ Fim de partida ═══════════════ -->
+<div class="tela hidden" id="over">
+  <div class="fim">
+    <div class="ui-sobretitulo">Fim de partida</div>
+    <h2 class="fim-titulo" id="overTitle"></h2>
+    <div class="podio" id="podio"></div>
+    <ol class="placar" id="overBoard"></ol>
+    <div class="fim-acoes" id="overHost">
+      <button class="ui-btn ui-btn--pri ui-btn--g" id="again" type="button"><i data-icone="rotate-ccw"></i>Revanche</button>
+      <button class="ui-btn ui-btn--g" id="toLobby" type="button"><i data-icone="users"></i>Voltar ao lobby</button>
     </div>
-    <p class="tip" id="overWait">Aguardando o anfitrião…</p>
+    <p class="fim-espera" id="overWait"><i data-icone="hourglass"></i>Aguardando o anfitrião escolher a revanche…</p>
   </div>
 </div>
 
 <div id="touch" class="hidden">
   <div class="pad left">
-    <button data-k="left">◀</button>
-    <div class="col"><button data-k="down">▼</button></div>
-    <button data-k="right">▶</button>
+    <button data-k="left" aria-label="Esquerda"><i data-icone="arrow-big-left"></i></button>
+    <div class="col"><button data-k="down" aria-label="Agachar"><i data-icone="arrow-big-down"></i></button></div>
+    <button data-k="right" aria-label="Direita"><i data-icone="arrow-big-right"></i></button>
   </div>
   <div class="pad right">
-    <div class="col"><button data-k="grenade">💣</button><button data-k="melee">👊<small>pegar</small></button></div>
-    <div class="col"><button data-k="up">⤒<small>pular</small></button><button data-k="shoot" style="width:78px;height:78px">🔫</button></div>
+    <div class="col"><button data-k="grenade" aria-label="Granada"><i data-icone="bomb"></i></button><button data-k="melee" aria-label="Soco ou pegar arma"><i data-icone="grab"></i>pegar</button></div>
+    <div class="col"><button data-k="up" aria-label="Pular"><i data-icone="arrow-big-up"></i>pular</button><button data-k="shoot" class="tiro" aria-label="Atirar"><i data-icone="crosshair"></i></button></div>
   </div>
 </div>
+<div id="girar" class="hidden"><i data-icone="smartphone"></i>Deite o celular para jogar melhor</div>
 
+<script src="/ui/icones.js"></script>
+<script src="icones-extra.js"></script>
+<script src="/ui/ui.js"></script>
 <script src="motor.js"></script>
 <script src="visual.js"></script>
 <script>
@@ -147,30 +392,31 @@ const PRESS_KEYS = ["up", "shoot", "melee", "grenade"];
 const DELAY = 60; // ms de atraso de interpolação (suaviza a rede)
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const ic = (nome, t = 14) => Icones.svg(nome, { tamanho: t });
 
 /* ═══════════════════ Conexão ═══════════════════ */
 let ws = null, lobby = null, me = { seat: -1, host: false }, phase = "lobby";
 let roster = [], target = 3;
-let token = store.get("tt-token");
+let token = store.get("tt-token:" + location.pathname);
 const nameEl = $("name");
 nameEl.value = store.get("tt-nome") || "";
 
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
-function status(t) { $("status").textContent = t; $("status").classList.toggle("hidden", !t); }
+function status(t) { $("status").querySelector("span").textContent = t; $("status").classList.toggle("hidden", !t); }
 
 function connect() {
   const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + location.pathname.replace(/[^/]*$/, "") + "ws";
   ws = new WebSocket(url);
   ws.onopen = () => { status(""); send({ t: "join", token, name: nameEl.value }); };
   ws.onmessage = e => { try { onMsg(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  ws.onclose = () => { status("Sem conexão com o servidor… tentando de novo"); setTimeout(connect, 1500); };
+  ws.onclose = () => { status("Sem conexão com o servidor. Tentando de novo…"); setTimeout(connect, 1500); };
 }
 
 function onMsg(m) {
   if (m.t === "s") return pushSnap(m);
   if (m.t === "lobby") {
     lobby = m; me = m.you;
-    if (m.you.token && m.you.token !== token) { token = m.you.token; store.set("tt-token", token); }
+    if (m.you.token && m.you.token !== token) { token = m.you.token; store.set("tt-token:" + location.pathname, token); }
     const prev = phase; phase = m.phase;
     if (phase === "lobby" && prev !== "lobby") startDemo();
     renderLobby();
@@ -179,15 +425,53 @@ function onMsg(m) {
     resetNet();
   } else if (m.t === "err") {
     $("msg").textContent = m.msg;
+    UI.toast(m.msg, { tipo: "erro" });
   }
 }
 
 /* ═══════════════════ Lobby ═══════════════════ */
-$("map").innerHTML = `<option value="rand">Aleatório</option>` + MAPS.map((m, i) => `<option value="${i}">${m.nome}</option>`).join("");
-const CFG_IDS = ["bots", "diff", "map", "target", "drops"];
-CFG_IDS.forEach(id => $(id).addEventListener("change", () => {
-  send({ t: "cfg", cfg: { bots: +$("bots").value, diff: $("diff").value, map: $("map").value, target: +$("target").value, drops: +$("drops").value } });
-}));
+const SEAT_GUN = ["pistola", "escopeta", "rifle", "smg"];
+const DIFF_NOME = { facil: "Fácil", medio: "Médio", dificil: "Difícil" };
+const codigoSala = (/\/s\/([A-Z]{4})\//.exec(location.pathname) || [])[1];
+if (codigoSala) $("codigo").textContent = codigoSala; else $("codigo").closest(".sala-chip").classList.add("hidden");
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// opções da partida (só o anfitrião mexe; o servidor confere tudo)
+const OPCOES = {
+  bots: { vals: [0, 1, 2, 3], rot: v => (v ? String(v) : "Nenhum") },
+  diff: { vals: ["facil", "medio", "dificil"], rot: v => DIFF_NOME[v] },
+  target: { vals: [1, 2, 3, 5, 7], rot: v => String(v) },
+};
+function sendCfg(chave, valor) {
+  if (!lobby || !me.host) return;
+  const c = { ...lobby.cfg, [chave]: valor };
+  send({ t: "cfg", cfg: { bots: +c.bots, diff: c.diff, map: String(c.map), target: +c.target, drops: +c.drops } });
+}
+for (const seg of document.querySelectorAll(".ui-segmentos[data-cfg]")) {
+  const chave = seg.dataset.cfg, o = OPCOES[chave];
+  seg.innerHTML = o.vals.map(v => `<button type="button" data-v="${v}" aria-pressed="false">${o.rot(v)}</button>`).join("");
+  seg.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    sendCfg(chave, typeof o.vals[0] === "number" ? +b.dataset.v : b.dataset.v);
+  });
+}
+$("drops").addEventListener("change", () => sendCfg("drops", +$("drops").value));
+// miniaturas dos mapas
+$("mapas").innerHTML = [["rand", "Aleatório"], ...MAPS.map((m, i) => [String(i), m.nome])]
+  .map(([v, n]) => `<button type="button" class="mapa" data-v="${v}" aria-pressed="false" aria-label="Mapa: ${n}"><canvas width="384" height="216"></canvas><span>${n}</span><i>${ic("check", 13)}</i></button>`).join("");
+for (const b of $("mapas").children) miniaturaMapa(b.querySelector("canvas"), b.dataset.v === "rand" ? "rand" : +b.dataset.v);
+$("mapas").addEventListener("click", e => { const b = e.target.closest(".mapa"); if (b && !b.disabled) sendCfg("map", b.dataset.v); });
+
+// abas dos controles
+const abas = $("abasCtrl");
+function abrirAba(nome) {
+  for (const b of abas.children) b.setAttribute("aria-selected", String(b.dataset.aba === nome));
+  for (const p of document.querySelectorAll("[data-painel]")) p.hidden = p.dataset.painel !== nome;
+}
+abas.addEventListener("click", e => { const b = e.target.closest("button"); if (b) abrirAba(b.dataset.aba); });
+if (matchMedia("(pointer: coarse)").matches) abrirAba("toque");
+
 let nameT = 0;
 nameEl.addEventListener("input", () => {
   store.set("tt-nome", nameEl.value);
@@ -197,39 +481,147 @@ $("start").onclick = () => { audioInit(); $("msg").textContent = ""; send({ t: "
 $("again").onclick = () => { audioInit(); send({ t: "start" }); };
 $("toLobby").onclick = () => send({ t: "toLobby" });
 
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+// som
+function mostrarSom() {
+  $("som").innerHTML = ic(Snd.muted ? "volume-x" : "volume-2", 18);
+  $("som").setAttribute("aria-label", Snd.muted ? "Som desligado (M)" : "Som ligado (M)");
+}
+function alternarSom() {
+  Snd.muted = !Snd.muted; mostrarSom();
+  UI.toast(Snd.muted ? "Som desligado" : "Som ligado", { icone: Snd.muted ? "volume-x" : "volume-2", ms: 1200 });
+}
+$("som").onclick = () => { audioInit(); alternarSom(); };
+
+// cartões dos lutadores (criados uma vez; só o conteúdo muda)
+const cartoes = [];
+function montarLugares(n) {
+  if (cartoes.length === n) return;
+  const box = $("seats");
+  box.innerHTML = ""; cartoes.length = 0; box.style.setProperty("--n", n);
+  for (let s = 0; s < n; s++) {
+    const art = document.createElement("article");
+    art.className = "lugar";
+    art.style.setProperty("--c", LOOKS[s].shirt);
+    art.style.setProperty("--ry", `${(n - 1) / 2 === s ? 0 : ((n - 1) / 2 - s) * 7}deg`);
+    art.innerHTML = `<div class="ui-entra" style="--i:${s}"><div class="lugar-in">
+      <span class="lugar-num" aria-hidden="true">${s + 1}</span><div class="lugar-topo"></div>
+      <canvas class="lugar-cv" aria-hidden="true"></canvas>
+      <div class="lugar-info"><div class="lugar-nome"></div><div class="lugar-sub"></div></div><span class="lugar-faixa"></span></div></div>`;
+    box.append(art);
+    const cv2 = art.querySelector("canvas");
+    cartoes.push({ art, topo: art.querySelector(".lugar-topo"), nome: art.querySelector(".lugar-nome"), sub: art.querySelector(".lugar-sub"),
+      prev: Previa.criar(cv2, { cor: s, arma: SEAT_GUN[s], modo: "vago", dir: 1 }) });
+    UI.inclinar(art.querySelector(".lugar-in"), { max: 9 });
+  }
+  ajustarDirecoes();
+}
+// cada boneco olha para o centro do grupo (fica com cara de tela de luta)
+function ajustarDirecoes() {
+  const box = $("seats").getBoundingClientRect();
+  for (const c of cartoes) {
+    const r = c.art.getBoundingClientRect();
+    c.prev.o.dir = r.left + r.width / 2 <= box.left + box.width / 2 ? 1 : -1;
+  }
+}
+addEventListener("resize", ajustarDirecoes);
+
+function renderLugares(m) {
+  const n = m.max || 4;
+  montarLugares(n);
+  const conectados = m.players.filter(p => p.on);
+  const usados = new Set(conectados.map(p => p.seat));
+  const nBots = Math.max(0, Math.min(m.cfg.bots, n - conectados.length));
+  const botSeats = new Set([0, 1, 2, 3].filter(c => !usados.has(c)).slice(0, nBots));
+  cartoes.forEach((c, s) => {
+    const p = m.players.find(x => x.seat === s), eu = me.seat === s;
+    let modo = "normal", nome, sub, selos = [], cls = "";
+    if (p && p.on) {
+      nome = p.name; sub = eu ? `${ic("user", 13)}Você` : `${ic("wifi", 13)}Conectado`;
+      if (eu) selos.push(`<span class="ui-selo ui-selo--acento">${ic("user")}você</span>`);
+    } else if (botSeats.has(s)) {
+      nome = "Bot"; sub = `${ic("bot", 13)}Bot ${DIFF_NOME[m.cfg.diff].toLowerCase()}${p ? " no lugar de " + esc(p.name) : ""}`;
+      selos.push(`<span class="ui-selo ui-selo--info">${ic("bot")}bot</span>`);
+    } else if (p) {
+      nome = p.name; sub = `${ic("wifi-off", 13)}Desconectado`; cls = "off";
+    } else {
+      modo = "vago"; nome = "Vago"; cls = "vago";
+      sub = n - conectados.length > m.cfg.bots ? "Chame alguém ou ponha um bot" : "Esperando alguém entrar";
+    }
+    if (p && p.host) selos.unshift(`<span class="ui-selo ui-selo--alerta">${ic("crown")}anfitrião</span>`);
+    c.art.className = "lugar" + (cls ? " " + cls : "") + (eu && p && p.on ? " eu" : "");
+    c.nome.textContent = nome;
+    c.sub.innerHTML = sub;
+    c.topo.innerHTML = selos.join("");
+    c.prev.o.modo = modo;
+    c.prev.o.facao = s === 2 && modo !== "vago";
+    c.art.setAttribute("aria-label", `Lugar ${s + 1}: ${nome}`);
+  });
+}
 
 function renderLobby() {
   const m = lobby; if (!m) return;
-  const seats = $("seats"); seats.innerHTML = "";
-  for (let s = 0; s < 4; s++) {
-    const p = m.players.find(x => x.seat === s), L = LOOKS[s];
-    const d = document.createElement("div");
-    d.className = "seat" + (p ? "" : " empty") + (p && !p.on ? " off" : "") + (me.seat === s ? " me" : "");
-    d.style.setProperty("--c", L.shirt);
-    d.innerHTML = p
-      ? `<div class="who" style="color:${L.shirt}">${p.host ? "👑 " : ""}${esc(p.name)}</div><div class="tag">${me.seat === s ? "você" : p.on ? "conectado" : "desconectado"}</div>`
-      : `<div class="who">vago</div><div class="tag">${m.cfg.bots ? "bot pode ocupar" : "esperando alguém"}</div>`;
-    seats.append(d);
+  renderLugares(m);
+  $("specs").classList.toggle("hidden", !m.specs);
+  $("specs").innerHTML = `${ic("eye")}${m.specs} assistindo`;
+  if (m.sala) $("salaNome").textContent = m.sala;
+  // opções
+  $("opcoes").classList.toggle("travado", !me.host);
+  for (const seg of document.querySelectorAll(".ui-segmentos[data-cfg]")) {
+    const chave = seg.dataset.cfg, atual = String(m.cfg[chave]);
+    for (const b of seg.children) {
+      b.setAttribute("aria-pressed", String(b.dataset.v === atual));
+      b.disabled = !me.host || (chave === "bots" && +b.dataset.v > (m.max || 4) - 1);
+      b.hidden = chave === "bots" && +b.dataset.v > (m.max || 4) - 1;
+    }
   }
-  $("specs").textContent = m.specs ? `· ${m.specs} assistindo` : "";
-  for (const id of CFG_IDS) { $(id).value = String(m.cfg[id]); $(id).disabled = !me.host; }
-  $("hostNote").textContent = me.host ? "· você é o anfitrião" : "· o anfitrião (👑) escolhe";
+  for (const b of $("mapas").children) { b.setAttribute("aria-pressed", String(b.dataset.v === String(m.cfg.map))); b.disabled = !me.host; }
+  $("drops").value = String(m.cfg.drops); $("drops").disabled = !me.host;
+  $("hostNote").className = "ui-selo " + (me.host ? "ui-selo--alerta" : "");
+  $("hostNote").innerHTML = me.host ? `${ic("crown")}você é o anfitrião` : `${ic("lock")}o anfitrião escolhe`;
+  // barra
   $("start").classList.toggle("hidden", !me.host);
-  const humans = m.players.filter(p => p.on).length;
-  $("waitNote").textContent = me.host ? `${humans} jogador(es) + até ${Math.min(m.cfg.bots, 4 - humans)} bot(s)` : me.seat < 0 ? "Sala cheia: você vai assistir." : "Aguardando o anfitrião começar…";
-  $("invite").innerHTML = m.addresses.length ? `Outros aparelhos na mesma rede abrem: ${m.addresses.map(a => `<b>${a}</b>`).join(" ou ")}` : "Abra este mesmo endereço nos outros aparelhos da rede.";
+  const humans = m.players.filter(p => p.on).length, bots = Math.max(0, Math.min(m.cfg.bots, (m.max || 4) - humans));
+  $("waitNote").innerHTML = me.host
+    ? `${ic("users", 16)}${humans} ${humans === 1 ? "jogador" : "jogadores"}${bots ? ` + ${bots} ${bots === 1 ? "bot" : "bots"}` : ""} · ${m.cfg.target} ${+m.cfg.target === 1 ? "vitória" : "vitórias"} para levar`
+    : me.seat < 0 ? `${ic("eye", 16)}Sala cheia: você vai assistir.` : `${ic("hourglass", 16)}Aguardando o anfitrião começar…`;
+  // convite
+  const ends = m.addresses.length ? m.addresses : [location.href];
+  $("invite").innerHTML = `<span class="ui-sub" style="font-size:.84rem">${m.addresses.length ? "Outros aparelhos na mesma rede Wi-Fi abrem:" : "Abra este mesmo endereço nos outros aparelhos da rede:"}</span>` +
+    ends.map(a => `<div class="convite-linha">${ic("globe", 16)}<code>${esc(a)}</code><button class="ui-btn ui-btn--p" type="button" data-copiar="${esc(a)}">${ic("copy", 15)}Copiar</button></div>`).join("");
 
   $("lobby").classList.toggle("hidden", phase !== "lobby");
   $("over").classList.toggle("hidden", phase !== "over");
-  if (phase === "over" && m.results) {
-    const champ = m.results[0];
-    $("overTitle").textContent = `${champ.name} venceu!`; $("overTitle").style.color = LOOKS[champ.color].shirt;
-    $("overBoard").innerHTML = `<tr><td style="color:var(--muted)">Lutador</td><td></td><td style="color:var(--muted)">Vitórias</td><td style="color:var(--muted)">Abates</td></tr>` +
-      m.results.map(r => `<tr><td><span class="dot" style="background:${LOOKS[r.color].shirt}"></span>${esc(r.name)}</td><td style="color:var(--muted);font-size:.8rem">${r.bot ? "bot" : ""}</td><td>${r.w}</td><td>${r.k}</td></tr>`).join("");
-    $("overHost").classList.toggle("hidden", !me.host);
-    $("overWait").classList.toggle("hidden", me.host);
+  if (phase === "over" && m.results) renderFim(m);
+  if (phase === "lobby") requestAnimationFrame(ajustarDirecoes);
+}
+$("invite").addEventListener("click", e => { const b = e.target.closest("[data-copiar]"); if (b) UI.copiar(b.dataset.copiar); });
+
+// fim de partida: pódio com os bonecos
+let chaveFim = "", previasFim = [];
+function renderFim(m) {
+  const res = m.results, chave = JSON.stringify(res) + me.seat;
+  if (chave !== chaveFim) {
+    chaveFim = chave;
+    previasFim.forEach(p => Previa.remover(p)); previasFim = [];
+    const champ = res[0];
+    $("overTitle").innerHTML = `<span style="color:${LOOKS[champ.color].shirt}">${esc(champ.name)}</span> venceu a treta!`;
+    const ordem = [1, 0, 2].filter(i => res[i]);
+    $("podio").innerHTML = ordem.map(i => `<div class="degrau d${i + 1}" style="--c:${LOOKS[res[i].color].shirt}">
+      <canvas aria-hidden="true"></canvas><div class="degrau-nome">${esc(res[i].name)}</div>
+      <div class="degrau-bloco"><span>${i === 0 ? ic("crown", 22) : ""}${i + 1}</span></div></div>`).join("");
+    [...$("podio").children].forEach((d, k) => {
+      const i = ordem[k];
+      previasFim.push(Previa.criar(d.querySelector("canvas"), { cor: res[i].color, arma: i === 0 ? "bazuca" : SEAT_GUN[res[i].color], modo: i === 0 ? "vitoria" : "normal", dir: k === 2 ? -1 : 1, pe: 0.9 }));
+    });
+    const meu = me.seat >= 0 ? roster.find(r => !r.bot && r.seat === me.seat) : null;
+    $("overBoard").innerHTML = res.map((r, i) => `<li class="${meu && !r.bot && r.color === meu.color ? "eu" : ""}" style="--c:${LOOKS[r.color].shirt}">
+      <span class="pos">${i + 1}</span>
+      <span class="quem"><span class="ui-avatar ui-avatar--p" style="--a-cor:${LOOKS[r.color].shirt}">${r.bot ? ic("bot", 14) : esc(r.name[0] || "?")}</span><b>${esc(r.name)}</b>${r.bot ? '<span class="ui-selo">bot</span>' : ""}</span>
+      <span class="num v" title="Vitórias">${ic("trophy", 15)}${r.w}</span>
+      <span class="num" title="Abates">${ic("skull", 15)}${r.k}</span></li>`).join("");
   }
+  $("overHost").classList.toggle("hidden", !me.host);
+  $("overWait").classList.toggle("hidden", me.host);
 }
 
 /* ═══════════════════ Visão da rede (interpolação) ═══════════════════ */
@@ -259,8 +651,8 @@ function applyDiscrete(s, withEvents = true) {
   s.o.forEach((v, i) => { const o = view.level.objs[i]; if (!o) return; o.alive = v !== 0; o.hp = Math.abs(v); o.hurtT = v < 0 ? 0.05 : 0; });
   view.scores = s.sc; view.kills = s.k;
   view.suddenDeath = !!(s.x & 1); view.ending = s.x & 2 ? {} : null; view.slowmo = s.x & 4 ? 1 : 0;
-  if (s.bn !== undefined) view.banner = s.bn ? { text: s.bn[0], sub: s.bn[1], color: s.bn[2] || null, dur: s.bn[3], t: s.bn[4] } : null;
-  if (s.fd) view.feed = s.fd.map(([text, t]) => ({ text, t }));
+  if (s.bn !== undefined) view.banner = s.bn ? { text: s.bn[0], sub: s.bn[1], color: s.bn[2] || null, dur: s.bn[3], t: s.bn[4], kind: s.bn[5] || "" } : null;
+  if (s.fd) view.feed = s.fd.map(([text, t, c, k, v, ca, cb]) => ({ text, t, c, k, v, ca, cb }));
   if (withEvents) for (const ev of s.ev) fx(...ev);
 }
 
@@ -317,7 +709,7 @@ const typing = () => document.activeElement && ["INPUT", "SELECT"].includes(docu
 addEventListener("keydown", e => {
   audioInit();
   if (typing()) return;
-  if (e.code === "KeyM" && !e.repeat) { Snd.muted = !Snd.muted; toast(Snd.muted ? "Som desligado" : "Som ligado"); }
+  if (e.code === "KeyM" && !e.repeat) alternarSom();
   if (phase === "play" && GAME_KEYS.has(e.code)) e.preventDefault();
   keys.add(e.code); sendInput();
 });
@@ -416,9 +808,11 @@ function demoFrame(real) {
 
 /* ═══════════════════ Laço ═══════════════════ */
 let last = performance.now();
+const girarEl = $("girar");
 function frame(t) {
   const real = Math.min(0.05, (t - last) / 1000); last = t;
   const net = phase !== "lobby" && roster.length;
+  let watching = false;
   if (net && buildView(real)) {
     sendInput();
     V.silent = false;
@@ -427,13 +821,8 @@ function frame(t) {
     cv.style.cursor = view.crosshair ? "none" : "";
     visualUpdate(real * (view.slowmo ? 0.3 : 1), view, real);
     render(view);
-    const watching = phase === "play" && view.me === null;
-    if (watching) {
-      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-      ctx.font = "bold 13px system-ui, sans-serif"; ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(8,10,14,.75)"; ctx.fillRect(W / 2 - 170, H - 34, 340, 24);
-      ctx.fillStyle = "#c9d1e0"; ctx.fillText("Assistindo — você entra na próxima partida", W / 2, H - 17);
-    }
+    watching = phase === "play" && view.me === null;
+    if (watching) drawAviso("Assistindo · você entra na próxima partida", "eye");
     touchEl.classList.toggle("hidden", !touchEl.dataset.enabled || phase !== "play" || watching);
   } else {
     touchEl.classList.add("hidden");
@@ -441,9 +830,12 @@ function frame(t) {
     if (game.state !== "play" || !game.demo) startDemo();
     demoFrame(real);
   }
+  girarEl.classList.toggle("hidden", !(touchEl.dataset.enabled && phase === "play" && !watching && innerHeight > innerWidth));
+  if (phase !== "play") Previa.tudo(t / 1000);
   requestAnimationFrame(frame);
 }
 
+mostrarSom();
 startDemo();
 connect();
 requestAnimationFrame(frame);

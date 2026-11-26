@@ -122,12 +122,12 @@ function shoot(seat, i) {
     me.hits++;
     const ship = enemy.ships[s];
     ship.hits++;
-    if (ship.hits === ship.size) addLog(`💥 ${who} → ${coord(i)}: ${SHIP_TYPES[s].name} afundado!`);
-    else addLog(`🔥 ${who} → ${coord(i)}: acertou!`);
+    if (ship.hits === ship.size) addLog(`${who} → ${coord(i)}: ${SHIP_TYPES[s].name} afundado!`);
+    else addLog(`${who} → ${coord(i)}: acertou!`);
     if (enemy.ships.every(sh => sh.hits === sh.size)) {
       game.phase = "over";
       game.winner = seat;
-      addLog(`🏆 ${who} venceu em ${me.fired} tiros!`);
+      addLog(`${who} venceu em ${me.fired} tiros!`);
     }
     return null; // acertou: joga de novo
   }
@@ -144,7 +144,7 @@ function shoot(seat, i) {
     if (EXPANDIR && enemy.nums[j] === 0) neighbors(j).forEach(k => { if (!enemy.shots[k]) queue.push(k); });
   }
   const n = enemy.nums[i];
-  addLog(`🌊 ${who} → ${coord(i)}: água` +
+  addLog(`${who} → ${coord(i)}: água` +
     (n ? ` (${n} ao redor)` : opened > 1 ? ` (abriu ${opened} casas)` : ""));
   game.current = 1 - seat;
   return null;
@@ -230,7 +230,29 @@ function send(res, status, obj) {
 }
 
 const seatOf = token => (token ? seats.findIndex(s => s.token === token) : -1);
-const INDEX = path.join(__dirname, "public", "index.html");
+const PUBLIC = path.join(__dirname, "public");
+const INDEX = path.join(PUBLIC, "index.html");
+const UI_DIR = path.join(__dirname, "..", "ui");
+const TIPOS = {
+  ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8", ".woff2": "font/woff2",
+};
+
+// Serve um arquivo de dentro de `raiz` (sem sair dela, só tipos conhecidos). Devolve false se não achou.
+function servirArquivo(res, raiz, rel) {
+  let nome;
+  try { nome = decodeURIComponent(rel); } catch { return false; }
+  const arq = path.normalize(path.join(raiz, nome));
+  if (!arq.startsWith(raiz + path.sep) || nome.split("/").some(p => p.startsWith("."))) return false;
+  const tipo = TIPOS[path.extname(arq).toLowerCase()];
+  if (!tipo) return false;
+  fs.readFile(arq, (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Não encontrado"); }
+    res.writeHead(200, { "Content-Type": tipo, "Cache-Control": "no-store" });
+    res.end(data);
+  });
+  return true;
+}
 
 // pathname: caminho relativo ao prefixo (o hub passa "/join", "/events"...)
 async function handle(req, res, pathname) {
@@ -245,6 +267,11 @@ async function handle(req, res, pathname) {
     });
     return;
   }
+
+  // Arquivos do cliente (public/) e, rodando sozinho, o kit de interface comum (/ui/).
+  // Dentro do hub, /ui/ é servido pelo próprio hub.
+  if (req.method === "GET" && pathname.startsWith("/ui/") && servirArquivo(res, UI_DIR, pathname.slice(4))) return;
+  if (req.method === "GET" && /^\/[\w-]+\.(js|css|svg)$/.test(pathname) && servirArquivo(res, PUBLIC, pathname.slice(1))) return;
 
   if (req.method === "POST" && pathname === "/join") {
     const { token } = await readJson(req);
@@ -304,16 +331,25 @@ async function handle(req, res, pathname) {
 
 module.exports = {
   handle,
-  configure({ port, base } = {}) {
+  configure({ port, base } = {}) { // max é sempre 2 neste jogo
     if (port) PORT = port;
     if (base) BASE = base;
   },
   lanAddresses,
+  // Usado pela lista de salas do hub.
+  info() {
+    return {
+      jogadores: seats.filter(s => s.token).length,
+      conectados: seats.reduce((n, s) => n + s.clients.size, 0),
+      fase: game.phase === "battle" ? "jogando" : game.phase === "over" ? "fim" : "espera",
+    };
+  },
+  destruir() { for (const s of seats) for (const res of s.clients) res.end(); },
 };
 
 // Rodando sozinho (node batalha-online/server.js) continua funcionando como antes.
 if (require.main === module) http.createServer((req, res) => handle(req, res)).listen(PORT, "0.0.0.0", () => {
-  console.log("⚓ Batalha Minada rodando!");
+  console.log("Batalha Minada rodando!");
   console.log("Os dois jogadores devem abrir no navegador (mesma rede Wi-Fi):");
   const ips = lanAddresses();
   if (!ips.length) console.log(`  http://localhost:${PORT}`);
